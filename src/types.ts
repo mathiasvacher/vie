@@ -191,3 +191,30 @@ export interface Order extends OrderPayload {
   created_at: string
   updated_at: string
 }
+
+export type AccountKind = 'courant' | 'epargne' | 'investissement' | 'autre'
+
+export interface BalancePoint {
+  /** AAAA-MM-JJ */
+  date: string
+  amount: number
+  note?: string
+}
+
+/** Compte / endroit où il y a de l'argent, avec l'historique de ses soldes : chiffré */
+export interface AccountPayload {
+  name: string
+  kind: AccountKind
+  institution?: string
+  color?: string
+  notes?: string
+  history: BalancePoint[]
+  archived?: boolean
+  importKey?: string
+}
+
+export interface Account extends AccountPayload {
+  id: string
+  created_at: string
+  updated_at: string
+}

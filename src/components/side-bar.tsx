@@ -32,6 +32,10 @@ export default function SideBar({ active, theme, toggleTheme }: { active: string
           <span>Documents</span>
           <span className="count">{entries.length || ''}</span>
         </a>
+        <a className={cls('finances')} href="#/finances">
+          <Icon name="wallet" />
+          <span>Finances</span>
+        </a>
         <a className={cls('commandes')} href="#/commandes">
           <Icon name="box" />
           <span>Commandes</span>

@@ -7,7 +7,7 @@ import { SUPABASE_KEY, SUPABASE_URL } from '../config'
 import type { EncryptedRow, VaultProfile, VaultUser } from '../types'
 
 /** Tables au contenu chiffré (même structure : id, iv, data, dates) */
-export type Table = 'entries' | 'subscriptions' | 'birthdays' | 'contacts' | 'health' | 'orders'
+export type Table = 'entries' | 'subscriptions' | 'birthdays' | 'contacts' | 'health' | 'orders' | 'finances'
 
 export const isDemo = !SUPABASE_URL || !SUPABASE_KEY
 
@@ -131,6 +131,7 @@ interface DemoState {
   contacts: EncryptedRow[]
   health: EncryptedRow[]
   orders: EncryptedRow[]
+  finances: EncryptedRow[]
 }
 
 class DemoBackend implements Backend {
@@ -138,7 +139,7 @@ class DemoBackend implements Backend {
   private user: VaultUser = { id: 'demo', email: 'mode démo' }
 
   private load(): DemoState {
-    return { profile: null, entries: [], subscriptions: [], birthdays: [], contacts: [], health: [], orders: [], ...JSON.parse(localStorage.getItem(this.k) || '{}') }
+    return { profile: null, entries: [], subscriptions: [], birthdays: [], contacts: [], health: [], orders: [], finances: [], ...JSON.parse(localStorage.getItem(this.k) || '{}') }
   }
   private save(s: DemoState) {
     localStorage.setItem(this.k, JSON.stringify(s))
@@ -214,7 +215,7 @@ function idb<T = unknown>(op: 'put' | 'get' | 'delete', key: string, val?: unkno
 // (déchiffrement local), puis de rafraîchir depuis le serveur en arrière-plan.
 // Le cache ne contient que des données illisibles sans la clé.
 
-export const TABLES: Table[] = ['entries', 'subscriptions', 'birthdays', 'contacts', 'health', 'orders']
+export const TABLES: Table[] = ['entries', 'subscriptions', 'birthdays', 'contacts', 'health', 'orders', 'finances']
 export type Snapshot = Partial<Record<Table, EncryptedRow[] | null>>
 
 const cacheKey = (userId: string) => `vie-cache:${userId}`

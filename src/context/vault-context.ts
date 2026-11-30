@@ -12,6 +12,8 @@ import type {
   HealthPayload,
   Order,
   OrderPayload,
+  Account,
+  AccountPayload,
   StoredFile,
   Subscription,
   SubscriptionPayload,
@@ -50,6 +52,9 @@ export interface Vault {
   orders: Order[]
   /** false si la table des commandes n'existe pas encore côté serveur */
   ordersAvailable: boolean
+  accounts: Account[]
+  /** false si la table des finances n'existe pas encore côté serveur */
+  accountsAvailable: boolean
   signIn(email: string, password: string): Promise<void>
   signOut(): Promise<void>
   unlock(passphrase: string): Promise<void>
@@ -67,6 +72,8 @@ export interface Vault {
   deleteHealth(h: HealthItem): Promise<void>
   saveOrder(payload: OrderPayload, existing: Order | null): Promise<Order>
   deleteOrder(o: Order): Promise<void>
+  saveAccount(payload: AccountPayload, existing: Account | null): Promise<Account>
+  deleteAccount(a: Account): Promise<void>
   /** clé brute de la phrase secrète, pour activer Face ID (vérifiée avant usage) */
   unlockWithRawKey(raw: Uint8Array<ArrayBuffer>): Promise<void>
   /** Ouvre le coffre avec la clé gardée sur l'appareil (option « rester déverrouillé ») */
@@ -93,6 +100,7 @@ export interface ImportFile {
   contacts?: ContactPayload[]
   health?: HealthPayload[]
   orders?: OrderPayload[]
+  accounts?: AccountPayload[]
   birthdays?: BirthdayPayload[]
   subscriptions?: SubscriptionPayload[]
 }
@@ -104,6 +112,7 @@ export interface ImportResult {
   contacts: { added: number; skipped: number }
   health: { added: number; skipped: number }
   orders: { added: number; skipped: number }
+  accounts: { added: number; skipped: number }
   birthdays: { added: number; skipped: number }
   subscriptions: { added: number; skipped: number }
 }

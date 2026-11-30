@@ -16,6 +16,8 @@ import type {
   HealthPayload,
   Order,
   OrderPayload,
+  Account,
+  AccountPayload,
   StoredFile,
   Subscription,
   SubscriptionPayload,
@@ -108,6 +110,8 @@ export function VaultProvider({ children }: { children: ReactNode }) {
   const [healthAvailable, setHealthAvailable] = useState(true)
   const [orders, setOrders] = useState<Order[]>([])
   const [ordersAvailable, setOrdersAvailable] = useState(true)
+  const [accounts, setAccounts] = useState<Account[]>([])
+  const [accountsAvailable, setAccountsAvailable] = useState(true)
   const keyRef = useRef<CryptoKey | null>(null)
   // Données chiffrées téléchargées pendant l'écran de déverrouillage (Face ID / phrase)
   const prefetchRef = useRef<Promise<Snapshot> | null>(null)
@@ -201,6 +205,7 @@ export function VaultProvider({ children }: { children: ReactNode }) {
     setContacts([])
     setHealth([])
     setOrders([])
+    setAccounts([])
     setPhase('unlock')
   }, [user])
 
@@ -242,25 +247,28 @@ export function VaultProvider({ children }: { children: ReactNode }) {
 
     /** Déchiffre un instantané et met à jour l'état */
     const apply = async (k: CryptoKey, snap: Snapshot) => {
-      const [e, su, bd, co, he, or] = await Promise.all([
+      const [e, su, bd, co, he, or, fi] = await Promise.all([
         decryptAll<EntryPayload>(k, snap.entries ?? []),
         decryptAll<SubscriptionPayload>(k, snap.subscriptions ?? []),
         decryptAll<BirthdayPayload>(k, snap.birthdays ?? []),
         decryptAll<ContactPayload>(k, snap.contacts ?? []),
         decryptAll<HealthPayload>(k, snap.health ?? []),
         decryptAll<OrderPayload>(k, snap.orders ?? []),
+        decryptAll<AccountPayload>(k, snap.finances ?? []),
       ])
       setSubsAvailable(snap.subscriptions !== null)
       setBirthdaysAvailable(snap.birthdays !== null)
       setContactsAvailable(snap.contacts !== null)
       setHealthAvailable(snap.health !== null)
       setOrdersAvailable(snap.orders !== null)
+      setAccountsAvailable(snap.finances !== null)
       setEntries(e.sort(byUpdated))
       setSubs(su.sort(byUpdated))
       setBirthdays(bd)
       setContacts(co)
       setHealth(he)
       setOrders(or.sort(byUpdated))
+      setAccounts(fi)
     }
 
     const loadAll = async (b: Backend, k: CryptoKey) => {
@@ -326,6 +334,8 @@ export function VaultProvider({ children }: { children: ReactNode }) {
       healthAvailable,
       orders,
       ordersAvailable,
+      accounts,
+      accountsAvailable,
 
       async signIn(email, password) {
         const b = need()
@@ -460,6 +470,13 @@ export function VaultProvider({ children }: { children: ReactNode }) {
       saveHealth: (payload, existing) => saveIn<HealthPayload, HealthItem>('health', payload, existing, setHealth),
       saveOrder: (payload, existing) => saveIn<OrderPayload, Order>('orders', payload, existing, setOrders),
 
+      saveAccount: (payload, existing) => saveIn<AccountPayload, Account>('finances', payload, existing, setAccounts),
+
+      async deleteAccount(a) {
+        await need().deleteRow('finances', a.id)
+        setAccounts((prev) => prev.filter((x) => x.id !== a.id))
+      },
+
       async deleteOrder(o) {
         await need().deleteRow('orders', o.id)
         setOrders((prev) => prev.filter((x) => x.id !== o.id))
@@ -489,6 +506,7 @@ export function VaultProvider({ children }: { children: ReactNode }) {
           contacts: { added: 0, skipped: 0 },
           health: { added: 0, skipped: 0 },
           orders: { added: 0, skipped: 0 },
+          accounts: { added: 0, skipped: 0 },
           birthdays: { added: 0, skipped: 0 },
           subscriptions: { added: 0, skipped: 0 },
         }
@@ -700,6 +718,25 @@ export function VaultProvider({ children }: { children: ReactNode }) {
         } else res.orders.skipped = data.orders?.length ?? 0
         setOrders((prev) => [...newOrders, ...prev])
 
+        // Comptes : doublon si même importKey ou même nom
+        const newAccounts: Account[] = []
+        if (accountsAvailable) {
+          const aKeys = new Set(accounts.flatMap((x) => [x.importKey, norm(x.name)].filter(Boolean)))
+          for (const p of data.accounts ?? []) {
+            onProgress?.('Comptes…')
+            if ((p.importKey && aKeys.has(p.importKey)) || aKeys.has(norm(p.name))) {
+              res.accounts.skipped++
+              continue
+            }
+            const row = await b.saveRow('finances', { id: crypto.randomUUID(), ...(await C.encryptJSON(k, p)) })
+            newAccounts.push({ ...p, id: row.id, created_at: row.created_at, updated_at: row.updated_at })
+            if (p.importKey) aKeys.add(p.importKey)
+            aKeys.add(norm(p.name))
+            res.accounts.added++
+          }
+        } else res.accounts.skipped = data.accounts?.length ?? 0
+        setAccounts((prev) => [...newAccounts, ...prev])
+
         const upd = new Map(updated.map((e) => [e.id, e]))
         setEntries((prev) => [...newEntries, ...prev.map((e) => upd.get(e.id) ?? e)].sort(byUpdated))
         setContacts((prev) => [...newContacts, ...prev])
@@ -709,7 +746,7 @@ export function VaultProvider({ children }: { children: ReactNode }) {
         return res
       },
     }
-  }, [phase, error, backend, user, profile, entries, subs, subsAvailable, birthdays, birthdaysAvailable, contacts, contactsAvailable, health, healthAvailable, orders, ordersAvailable, afterLogin, lock])
+  }, [phase, error, backend, user, profile, entries, subs, subsAvailable, birthdays, birthdaysAvailable, contacts, contactsAvailable, health, healthAvailable, orders, ordersAvailable, accounts, accountsAvailable, afterLogin, lock])
 
   return <VaultContext.Provider value={vault}>{children}</VaultContext.Provider>
 }

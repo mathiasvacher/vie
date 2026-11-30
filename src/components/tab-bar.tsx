@@ -19,9 +19,9 @@ export default function TabBar({ active }: { active: string }) {
         <Icon name="calendar" />
         <span>À venir</span>
       </a>
-      <a href="#/abonnements" className={on('abonnements')}>
-        <Icon name="abonnements" />
-        <span>Abonnements</span>
+      <a href="#/finances" className={on('finances')}>
+        <Icon name="wallet" />
+        <span>Finances</span>
       </a>
     </nav>
   )

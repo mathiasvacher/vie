@@ -25,6 +25,8 @@ import ContactsPage from './pages/contacts-page'
 import HealthPage from './pages/health-page'
 import SettingsPage from './pages/settings-page'
 import OrdersPage from './pages/orders-page'
+import FinancesPage from './pages/finances-page'
+import AccountPage from './pages/account-page'
 
 function Main({ theme, toggle }: { theme: Theme; toggle: () => void }) {
   const { lock } = useVault()
@@ -52,6 +54,12 @@ function Main({ theme, toggle }: { theme: Theme; toggle: () => void }) {
   } else if (section === 'anniversaires') {
     page = <BirthdaysPage />
     active = 'anniversaires'
+  } else if (section === 'finances' && arg) {
+    page = <AccountPage key={arg} id={arg} />
+    active = 'finances'
+  } else if (section === 'finances') {
+    page = <FinancesPage />
+    active = 'finances'
   } else if (section === 'commandes') {
     page = <OrdersPage />
     active = 'commandes'

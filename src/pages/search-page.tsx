@@ -22,7 +22,7 @@ const entryText = (e: Entry) =>
     .join(' ')
 
 export default function SearchPage({ query }: { query: string }) {
-  const { entries, contacts, subs, birthdays, health, orders } = useVault()
+  const { entries, contacts, subs, birthdays, health, orders, accounts } = useVault()
   const q = parseQuery(query)
 
   const hits = entries
@@ -38,7 +38,8 @@ export default function SearchPage({ query }: { query: string }) {
   const bds = birthdays.filter((b) => matches(q, [b.name, b.notes ?? '', 'anniversaire'].join(' ')))
   const hs = health.filter((h) => matches(q, [h.title, h.who, h.value, h.notes, 'sante medical'].filter(Boolean).join(' ')))
   const ods = orders.filter((o) => matches(q, [o.merchant, o.account, o.notes, 'commande colis', ...o.items.map((i) => i.name)].filter(Boolean).join(' ')))
-  const total = hits.length + cts.length + sbs.length + bds.length + hs.length + ods.length
+  const acs = accounts.filter((a) => matches(q, [a.name, a.institution, a.notes, 'compte banque argent finances epargne'].filter(Boolean).join(' ')))
+  const total = hits.length + cts.length + sbs.length + bds.length + hs.length + ods.length + acs.length
 
   return (
     <>
@@ -106,6 +107,27 @@ export default function SearchPage({ query }: { query: string }) {
                 <span className="entry-main">
                   <span className="entry-title">{c.name}</span>
                   <span className="entry-meta">{[c.role, ...c.phones].filter(Boolean).join(' · ')}</span>
+                </span>
+              </a>
+            ))}
+          </div>
+        </section>
+      )}
+
+      {acs.length > 0 && (
+        <section className="section">
+          <div className="section-head">
+            <h2>Comptes</h2>
+          </div>
+          <div className="list">
+            {acs.map((a) => (
+              <a key={a.id} className="tile file-row" href={`#/finances/${a.id}`}>
+                <span className="file-icon">
+                  <Icon name="wallet" />
+                </span>
+                <span className="entry-main">
+                  <span className="entry-title">{a.name}</span>
+                  <span className="entry-meta">{a.institution || 'Finances'}</span>
                 </span>
               </a>
             ))}
