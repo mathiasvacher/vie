@@ -91,6 +91,13 @@ export default function ImportPage() {
             })()}
           </p>
         )}
+        {result && result.failedFiles.length > 0 && (
+          <p className="warn">
+            {result.failedFiles.length} document{result.failedFiles.length > 1 ? 's' : ''} n'
+            {result.failedFiles.length > 1 ? 'ont' : 'a'} pas pu être envoyé{result.failedFiles.length > 1 ? 's' : ''} (
+            {result.failedFiles.join(', ')}). Relance l'import plus tard pour réessayer : le reste est bien enregistré.
+          </p>
+        )}
         {err && <p className="error">{err}</p>}
       </div>
       <p className="muted small section">

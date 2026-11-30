@@ -39,6 +39,28 @@ function withTimeout<T>(p: Promise<T>, ms: number, what: string): Promise<T> {
   })
 }
 
+/** Réessaie une opération réseau (délai dépassé, coupure) avant d'abandonner */
+async function retry<T>(fn: () => Promise<T>, what: string, tries = 3): Promise<T> {
+  let last: unknown
+  for (let i = 0; i < tries; i++) {
+    try {
+      return await withTimeout(fn(), 45_000, what)
+    } catch (e) {
+      last = e
+      await new Promise((r) => setTimeout(r, 1500 * (i + 1)))
+    }
+  }
+  throw last
+}
+
+/** Compare des noms de fichiers sans tenir compte des espaces ni du dossier */
+const fileKey = (n: string) =>
+  (n.split('›').pop() ?? n)
+    .normalize('NFC')
+    .toLowerCase()
+    .replace(/\s+/g, ' ')
+    .trim()
+
 async function decryptAll<T>(k: CryptoKey, rows: EncryptedRow[]) {
   const out: (T & { id: string; created_at: string; updated_at: string })[] = []
   for (const r of rows) {
@@ -325,6 +347,7 @@ export function VaultProvider({ children }: { children: ReactNode }) {
         const k = key()
         const res: ImportResult = {
           entries: { added: 0, skipped: 0, updated: 0 },
+          failedFiles: [],
           contacts: { added: 0, skipped: 0 },
           health: { added: 0, skipped: 0 },
           birthdays: { added: 0, skipped: 0 },
@@ -378,7 +401,11 @@ export function VaultProvider({ children }: { children: ReactNode }) {
             for (const f of p.files ?? []) {
               const i =
                 f.kind === 'upload'
-                  ? next.files.findIndex((x) => x.kind === 'file' && (x.name === f.origName || x.name === f.name))
+                  ? next.files.findIndex(
+                      (x) =>
+                        x.kind === 'file' &&
+                        (x.name === f.name || fileKey(x.name) === fileKey(f.origName ?? '') || (x.keywords ?? []).some((kw) => fileKey(kw) === fileKey(f.origName ?? ''))),
+                    )
                   : next.files.findIndex((x) => x.id === f.id)
               if (i >= 0) {
                 const cur2 = next.files[i]
@@ -391,17 +418,24 @@ export function VaultProvider({ children }: { children: ReactNode }) {
                 next.files.push(f)
                 changed = true
               } else {
-                onProgress?.(`Fiches ${i + 1}/${list.length} · chiffrement de ${f.name}…`)
+                onProgress?.(`Envoi chiffré de ${f.name}…`)
                 const fid = crypto.randomUUID()
                 const path = b.filePath(fid)
                 const bytes = C.fromB64(f.dataB64)
-                await b.uploadFile(path, await C.encryptBytes(k, bytes.buffer))
-                next.files.push({ kind: 'file', id: fid, path, name: f.name, type: f.type, size: bytes.byteLength, keywords: f.keywords })
-                changed = true
+                try {
+                  const enc = await C.encryptBytes(k, bytes.buffer)
+                  await retry(() => b.uploadFile(path, enc), `envoi de ${f.name}`)
+                  next.files.push({ kind: 'file', id: fid, path, name: f.name, type: f.type, size: bytes.byteLength, keywords: f.keywords })
+                  changed = true
+                } catch (e) {
+                  console.warn('Envoi impossible', f.name, e)
+                  res.failedFiles.push(f.name)
+                }
               }
             }
             if (changed) {
-              const row = await b.saveRow('entries', { id, ...(await C.encryptJSON(k, next)) })
+              const sealed = await C.encryptJSON(k, next)
+              const row = await retry(() => b.saveRow('entries', { id, ...sealed }), 'enregistrement des fiches')
               updated.push({ ...next, id, created_at: row.created_at, updated_at: row.updated_at })
               res.entries.updated++
             } else res.entries.skipped++
@@ -414,15 +448,23 @@ export function VaultProvider({ children }: { children: ReactNode }) {
               files.push(f)
               continue
             }
-            onProgress?.(`Fiches ${i + 1}/${list.length} · chiffrement de ${f.name}…`)
+            onProgress?.(`Envoi chiffré de ${f.name}…`)
             const fid = crypto.randomUUID()
             const path = b.filePath(fid)
             const bytes = C.fromB64(f.dataB64)
-            await b.uploadFile(path, await C.encryptBytes(k, bytes.buffer))
-            files.push({ kind: 'file', id: fid, path, name: f.name, type: f.type, size: bytes.byteLength, keywords: f.keywords })
+            try {
+              const enc = await C.encryptBytes(k, bytes.buffer)
+              await retry(() => b.uploadFile(path, enc), `envoi de ${f.name}`)
+              files.push({ kind: 'file', id: fid, path, name: f.name, type: f.type, size: bytes.byteLength, keywords: f.keywords })
+            } catch (e) {
+              console.warn('Envoi impossible', f.name, e)
+              res.failedFiles.push(f.name)
+            }
           }
           const payload: EntryPayload = { date: '', expires: '', tags: [], fields: [], notes: '', ...p, files }
-          const row = await b.saveRow('entries', { id: crypto.randomUUID(), ...(await C.encryptJSON(k, payload)) })
+          const sealedNew = await C.encryptJSON(k, payload)
+          const newId = crypto.randomUUID()
+          const row = await retry(() => b.saveRow('entries', { id: newId, ...sealedNew }), 'enregistrement des fiches')
           const entry = { ...payload, id: row.id, created_at: row.created_at, updated_at: row.updated_at }
           newEntries.push(entry)
           if (p.importKey) byKey.set(p.importKey, entry)

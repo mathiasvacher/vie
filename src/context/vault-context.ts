@@ -89,6 +89,8 @@ export interface ImportFile {
 
 export interface ImportResult {
   entries: { added: number; skipped: number; updated: number }
+  /** documents qui n'ont pas pu être envoyés (relancer l'import pour réessayer) */
+  failedFiles: string[]
   contacts: { added: number; skipped: number }
   health: { added: number; skipped: number }
   birthdays: { added: number; skipped: number }
