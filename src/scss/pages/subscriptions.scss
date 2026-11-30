@@ -144,3 +144,28 @@
   svg { color: var(--accent); }
 }
 .import-summary { margin: 0; padding-left: 18px; display: flex; flex-direction: column; gap: 4px; }
+
+/* ---------- sous-catégories, contacts, santé, réglages ---------- */
+.seg.chips { display: inline-flex; flex-wrap: wrap; margin-bottom: 6px; }
+.cal-btn { margin-left: auto; color: var(--accent); }
+.due-box { flex-wrap: wrap; }
+.cal-export { display: flex; align-items: center; gap: 12px; svg { color: var(--accent); flex: none; } > span { flex: 1; } }
+@media (max-width: 760px) { .cal-export { flex-wrap: wrap; } }
+
+.contact-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(280px, 1fr)); gap: 10px; }
+.contact-card { padding: 14px; display: flex; flex-direction: column; gap: 10px; }
+.contact-head { display: flex; align-items: center; gap: 12px; border: 0; background: none; padding: 0; color: inherit; font: inherit; text-align: left; cursor: pointer;
+  .meta { flex: 1; min-width: 0; display: flex; flex-direction: column; }
+  > svg { color: var(--grey-text); }
+}
+.contact-actions { display: flex; flex-wrap: wrap; gap: 6px; }
+.chip-link { display: inline-flex; align-items: center; gap: 6px; font-size: 13px; padding: 6px 10px; border-radius: 99px;
+  background: var(--background-color-soft); color: var(--text-color); max-width: 100%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap;
+  svg { color: var(--accent); flex: none; }
+}
+
+.health-row { padding: 4px 6px 4px 4px; display: flex; flex-direction: column; }
+.health-main { display: flex; align-items: center; gap: 12px; padding: 10px; border: 0; background: none; color: inherit; font: inherit; text-align: left; cursor: pointer; width: 100%; }
+.health-row .cal-btn { align-self: flex-end; }
+.clickable { cursor: pointer; }
+.pill-ok { display: inline-flex; align-items: center; gap: 8px; color: var(--accent); font-weight: 600; }

@@ -7,7 +7,7 @@ export default function SearchPage({ query }: { query: string }) {
   const { entries } = useVault()
   const q = query.trim().toLowerCase()
   const hits = entries.filter((e) =>
-    [e.title, e.notes, e.tags.join(' '), CAT[e.category]?.label, ...e.fields.flatMap((f) => [f.label, f.value]), ...e.files.map((f) => f.name)]
+    [e.title, e.subcategory, e.notes, e.tags.join(' '), CAT[e.category]?.label, ...e.fields.flatMap((f) => [f.label, f.value]), ...e.files.map((f) => f.name)]
       .join(' ')
       .toLowerCase()
       .includes(q),

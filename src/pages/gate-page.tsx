@@ -1,4 +1,5 @@
 import { useState, type FormEvent, type ReactNode } from 'react'
+import { biometricEnrolled, unlockBiometric } from '../services/biometric'
 import { useVault } from '../context/vault-context'
 import { isDemo } from '../services/backend'
 
@@ -76,8 +77,22 @@ export function LoginPage() {
 }
 
 export function UnlockPage() {
-  const { profile, unlock, signOut } = useVault()
+  const { profile, unlock, unlockWithRawKey, signOut, user } = useVault()
   const creating = !profile
+  const uid = user?.id ?? 'demo'
+  const bio = !creating && biometricEnrolled(uid)
+
+  const faceId = async () => {
+    setBusy(true)
+    setErr('')
+    try {
+      await unlockWithRawKey(await unlockBiometric(uid))
+    } catch (e2) {
+      const m = (e2 as Error).message
+      setErr(/NotAllowed|not allowed|cancel/i.test(m) ? 'Face ID annulé : utilise ta phrase secrète.' : m)
+      setBusy(false)
+    }
+  }
   const [busy, setBusy] = useState(false)
   const [err, setErr] = useState('')
 
@@ -114,10 +129,15 @@ export function UnlockPage() {
       ) : (
         <h1>Déverrouiller</h1>
       )}
+      {bio && (
+        <button className="btn btn-primary" onClick={faceId} disabled={busy}>
+          Déverrouiller avec Face ID / Touch ID
+        </button>
+      )}
       <form className="stack" onSubmit={submit}>
         <label>
           Phrase secrète
-          <input name="p1" type="password" minLength={creating ? 10 : undefined} autoComplete={creating ? 'new-password' : 'current-password'} required autoFocus />
+          <input name="p1" type="password" minLength={creating ? 10 : undefined} autoComplete={creating ? 'new-password' : 'current-password'} required autoFocus={!bio} />
         </label>
         {creating && (
           <label>
@@ -126,7 +146,7 @@ export function UnlockPage() {
           </label>
         )}
         {err && <p className="error">{err}</p>}
-        <button className="btn btn-primary" type="submit" disabled={busy}>
+        <button className={bio ? 'btn' : 'btn btn-primary'} type="submit" disabled={busy}>
           {busy ? (creating ? 'Création…' : 'Déverrouillage…') : creating ? 'Créer mon coffre' : 'Déverrouiller'}
         </button>
       </form>

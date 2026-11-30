@@ -13,7 +13,7 @@ export default function EntryCard({ entry }: { entry: Entry }) {
       <span className="entry-main">
         <span className="entry-title">{entry.title}</span>
         <span className="entry-meta">
-          {c.label}
+          {entry.subcategory ? `${c.label} › ${entry.subcategory}` : c.label}
           {entry.date && ` · ${fmtDate(entry.date)}`}
           {entry.files.length > 0 && (
             <>

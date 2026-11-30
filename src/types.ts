@@ -1,6 +1,6 @@
 export type CategoryId =
   | 'sante' | 'identite' | 'banque' | 'impots' | 'revenus' | 'travail' | 'logement'
-  | 'vehicule' | 'diplomes' | 'abonnements' | 'achats' | 'citoyennete' | 'autres'
+  | 'vehicule' | 'diplomes' | 'abonnements' | 'achats' | 'citoyennete' | 'voyages' | 'autres'
 
 /** Document stocké chiffré dans l'appli (Supabase Storage) */
 export interface StoredFile {
@@ -30,6 +30,8 @@ export interface Field {
 /** Contenu d'une fiche : tout ceci est chiffré avant l'envoi */
 export interface EntryPayload {
   category: CategoryId
+  /** sous-catégorie libre (ex. Travail → Fluid Topics) */
+  subcategory?: string
   title: string
   date: string
   expires: string
@@ -69,7 +71,7 @@ export interface VaultUser {
 }
 
 export type SubCategory =
-  | 'Énergie' | 'Internet & mobile' | 'Cloud & tech' | 'Assurance' | 'Transport' | 'Streaming' | 'Santé' | 'Autre'
+  | 'Logement' | 'Énergie' | 'Internet & mobile' | 'Cloud & tech' | 'Assurance' | 'Transport' | 'Streaming' | 'Santé' | 'Autre'
 
 /** Abonnement / prélèvement récurrent : chiffré comme les fiches */
 export interface SubscriptionPayload {
@@ -103,6 +105,53 @@ export interface BirthdayPayload {
 }
 
 export interface Birthday extends BirthdayPayload {
+  id: string
+  created_at: string
+  updated_at: string
+}
+
+export type ContactGroup = 'Urgence' | 'Santé' | 'Logement' | 'Administration' | 'Argent' | 'Travail' | 'Véhicule' | 'Services' | 'Autres'
+
+/** Contact utile : chiffré comme les fiches */
+export interface ContactPayload {
+  name: string
+  role: string
+  group: ContactGroup
+  phones: string[]
+  emails: string[]
+  address: string
+  notes: string
+  importKey?: string
+}
+
+export interface Contact extends ContactPayload {
+  id: string
+  created_at: string
+  updated_at: string
+}
+
+export type HealthKind = 'appointment' | 'vaccine' | 'treatment' | 'info'
+
+/** Élément du suivi médical : chiffré comme les fiches */
+export interface HealthPayload {
+  kind: HealthKind
+  /** rendez-vous : motif · vaccin : nom · traitement : médicament · info : intitulé */
+  title: string
+  /** rendez-vous : date du rdv · vaccin : date de l'injection · traitement : début */
+  date: string
+  /** rendez-vous : heure « HH:MM » */
+  time?: string
+  /** praticien ou lieu */
+  who?: string
+  /** vaccin : prochain rappel · traitement : fin */
+  next?: string
+  /** info : valeur (ex. groupe sanguin) · traitement : posologie */
+  value?: string
+  notes?: string
+  importKey?: string
+}
+
+export interface HealthItem extends HealthPayload {
   id: string
   created_at: string
   updated_at: string

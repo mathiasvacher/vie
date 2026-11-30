@@ -13,6 +13,8 @@ export default function EditorPage({ id, presetCat }: { id?: string; presetCat?:
 
   const [title, setTitle] = useState(existing?.title ?? '')
   const [category, setCategory] = useState<CategoryId>(existing?.category ?? (isCategory(presetCat) ? presetCat : 'sante'))
+  const [subcategory, setSubcategory] = useState(existing?.subcategory ?? '')
+  const subSuggestions = [...new Set(entries.filter((x) => x.category === category && x.subcategory).map((x) => x.subcategory as string))].sort()
   const [date, setDate] = useState(existing?.date ?? '')
   const [expires, setExpires] = useState(existing?.expires ?? '')
   const [fields, setFields] = useState<Field[]>(existing?.fields ?? [])
@@ -47,6 +49,7 @@ export default function EditorPage({ id, presetCat }: { id?: string; presetCat?:
         existing,
         payload: {
           category,
+          subcategory: subcategory.trim() || undefined,
           title: title.trim(),
           date,
           expires,
@@ -93,6 +96,17 @@ export default function EditorPage({ id, presetCat }: { id?: string; presetCat?:
             </select>
           </label>
         </div>
+        <label>
+          <span>
+            Sous-catégorie <span className="muted small">(facultatif, ex. Fluid Topics, Mutuelle, Appartement Bron)</span>
+          </span>
+          <input list="subcats" value={subcategory} onChange={(e) => setSubcategory(e.target.value)} placeholder="Aucune" />
+          <datalist id="subcats">
+            {subSuggestions.map((sc) => (
+              <option key={sc} value={sc} />
+            ))}
+          </datalist>
+        </label>
         <div className="row">
           <label>
             Date du document

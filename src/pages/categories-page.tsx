@@ -14,9 +14,17 @@ export default function CategoriesPage() {
           <Icon name="clock" />
           <span>Échéances</span>
         </a>
-        <a className="tile quick-link" href="#/importer">
-          <Icon name="upload" />
-          <span>Importer</span>
+        <a className="tile quick-link" href="#/sante">
+          <Icon name="stethoscope" />
+          <span>Suivi médical</span>
+        </a>
+        <a className="tile quick-link" href="#/contacts">
+          <Icon name="users" />
+          <span>Contacts</span>
+        </a>
+        <a className="tile quick-link" href="#/reglages">
+          <Icon name="settings" />
+          <span>Réglages</span>
         </a>
       </div>
       <div className="section">

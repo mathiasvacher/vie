@@ -4,8 +4,12 @@ import type {
   Attachment,
   Birthday,
   BirthdayPayload,
+  Contact,
+  ContactPayload,
   Entry,
   EntryPayload,
+  HealthItem,
+  HealthPayload,
   StoredFile,
   Subscription,
   SubscriptionPayload,
@@ -36,6 +40,11 @@ export interface Vault {
   birthdays: Birthday[]
   /** false si la table des anniversaires n'existe pas encore côté serveur */
   birthdaysAvailable: boolean
+  contacts: Contact[]
+  health: HealthItem[]
+  /** false si les tables contacts / santé n'existent pas encore côté serveur */
+  contactsAvailable: boolean
+  healthAvailable: boolean
   signIn(email: string, password: string): Promise<void>
   signOut(): Promise<void>
   unlock(passphrase: string): Promise<void>
@@ -47,19 +56,38 @@ export interface Vault {
   deleteSub(sub: Subscription): Promise<void>
   saveBirthday(payload: BirthdayPayload, existing: Birthday | null): Promise<Birthday>
   deleteBirthday(b: Birthday): Promise<void>
+  saveContact(payload: ContactPayload, existing: Contact | null): Promise<Contact>
+  deleteContact(c: Contact): Promise<void>
+  saveHealth(payload: HealthPayload, existing: HealthItem | null): Promise<HealthItem>
+  deleteHealth(h: HealthItem): Promise<void>
+  /** clé brute de la phrase secrète, pour activer Face ID (vérifiée avant usage) */
+  unlockWithRawKey(raw: Uint8Array<ArrayBuffer>): Promise<void>
   importData(data: ImportFile, onProgress?: (msg: string) => void): Promise<ImportResult>
 }
 
 /** Fichier d'import (préparé hors de l'appli, chiffré au moment de l'import) */
+/** Fichier embarqué dans l'import : envoyé chiffré dans le stockage de l'appli */
+export interface ImportUpload {
+  kind: 'upload'
+  name: string
+  type: string
+  dataB64: string
+}
+
 export interface ImportFile {
   version: 1
-  entries?: (Partial<EntryPayload> & Pick<EntryPayload, 'title' | 'category'>)[]
+  entries?: (Partial<Omit<EntryPayload, 'files'>> &
+    Pick<EntryPayload, 'title' | 'category'> & { files?: (EntryPayload['files'][number] | ImportUpload)[] })[]
+  contacts?: ContactPayload[]
+  health?: HealthPayload[]
   birthdays?: BirthdayPayload[]
   subscriptions?: SubscriptionPayload[]
 }
 
 export interface ImportResult {
-  entries: { added: number; skipped: number }
+  entries: { added: number; skipped: number; updated: number }
+  contacts: { added: number; skipped: number }
+  health: { added: number; skipped: number }
   birthdays: { added: number; skipped: number }
   subscriptions: { added: number; skipped: number }
 }

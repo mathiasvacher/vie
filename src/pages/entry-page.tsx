@@ -8,6 +8,7 @@ import { go } from '../hooks/use-hash-route'
 import type { StoredFile } from '../types'
 import { daysUntil, dueClass, dueLabel, fmtDate, fmtSize } from '../utils/format'
 import { toast } from '../utils/toast'
+import { deadlineEvent, downloadIcs } from '../utils/ics'
 
 export default function EntryPage({ id }: { id: string }) {
   const { entries, deleteEntry } = useVault()
@@ -51,7 +52,7 @@ export default function EntryPage({ id }: { id: string }) {
           <div className="detail-title">
             <h1>{e.title}</h1>
             <p className="muted">
-              {c.label}
+              {e.subcategory ? `${c.label} › ${e.subcategory}` : c.label}
               {e.date && ` · ${fmtDate(e.date)}`}
             </p>
           </div>
@@ -72,6 +73,10 @@ export default function EntryPage({ id }: { id: string }) {
             <span>
               <strong>Échéance : {fmtDate(e.expires)}</strong> ({dueLabel(due)})
             </span>
+            <button className="btn btn-ghost cal-btn" onClick={() => downloadIcs(`echeance-${e.title}`, [deadlineEvent(e)])}>
+              <Icon name="calendar" />
+              <span>Ajouter au calendrier</span>
+            </button>
           </div>
         )}
 

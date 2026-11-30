@@ -30,6 +30,14 @@ export default function SideBar({ active, theme, toggleTheme }: { active: string
           <Icon name="cake" />
           <span>Anniversaires</span>
         </a>
+        <a className={cls('sante')} href="#/sante">
+          <Icon name="stethoscope" />
+          <span>Suivi médical</span>
+        </a>
+        <a className={cls('contacts')} href="#/contacts">
+          <Icon name="users" />
+          <span>Contacts utiles</span>
+        </a>
         <a className={cls('echeances')} href="#/echeances">
           <Icon name="clock" />
           <span>Échéances</span>
@@ -51,9 +59,9 @@ export default function SideBar({ active, theme, toggleTheme }: { active: string
       </nav>
       <div className="sidebar-foot">
         {isDemo ? <span className="pill">Mode démo</span> : <span className="muted small ellipsis">{user?.email}</span>}
-        <a className={cls('importer')} href="#/importer">
-          <Icon name="upload" />
-          <span>Importer</span>
+        <a className={cls('reglages')} href="#/reglages">
+          <Icon name="settings" />
+          <span>Réglages</span>
         </a>
         <ThemeSwitcher theme={theme} toggle={toggleTheme} />
         <button className="nav-item" onClick={lock}>

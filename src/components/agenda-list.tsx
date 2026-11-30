@@ -2,7 +2,7 @@ import type { AgendaItem } from '../utils/agenda'
 import { dueClass, dueLabel } from '../utils/format'
 import Icon from './icon'
 
-const ICON = { birthday: 'cake', deadline: 'clock', payment: 'abonnements' } as const
+const ICON = { birthday: 'cake', deadline: 'clock', payment: 'abonnements', health: 'stethoscope' } as const
 
 export function AgendaRow({ item }: { item: AgendaItem }) {
   const date = item.date.toLocaleDateString('fr-FR', { weekday: 'short', day: 'numeric', month: 'short' })

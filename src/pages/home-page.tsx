@@ -8,8 +8,8 @@ import AgendaList from '../components/agenda-list'
 import SubsTile from '../components/subscriptions/subs-tile'
 
 export default function HomePage() {
-  const { entries, birthdays, subs } = useVault()
-  const soon = buildAgenda(entries, birthdays, subs, 60)
+  const { entries, birthdays, subs, health } = useVault()
+  const soon = buildAgenda(entries, birthdays, subs, 60, health)
   return (
     <>
       <h1 className="page-title">Bonjour</h1>

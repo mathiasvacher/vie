@@ -20,6 +20,7 @@ export const CATEGORIES: Category[] = [
   { id: 'abonnements', label: 'Abonnements', color: '#b0477a' },
   { id: 'achats', label: 'Achats', color: '#8c7a2f' },
   { id: 'citoyennete', label: 'Vie citoyenne', color: '#4a6fa5' },
+  { id: 'voyages', label: 'Voyages', color: '#2a9d8f' },
   { id: 'autres', label: 'Autres', color: '#8a7f6c' },
 ]
 

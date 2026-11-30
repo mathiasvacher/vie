@@ -32,6 +32,16 @@ export async function deriveKey(passphrase: string, saltB64: string, iterations 
   )
 }
 
+/** Octets bruts de la clé (identiques à deriveKey) : servent à activer Face ID */
+export async function deriveKeyBits(passphrase: string, saltB64: string, iterations = ITERATIONS) {
+  const base = await crypto.subtle.importKey('raw', enc.encode(passphrase), 'PBKDF2', false, ['deriveBits'])
+  const bits = await crypto.subtle.deriveBits({ name: 'PBKDF2', salt: fromB64(saltB64), iterations, hash: 'SHA-256' }, base, 256)
+  return new Uint8Array(bits)
+}
+
+export const importRawKey = (raw: Uint8Array<ArrayBuffer>) =>
+  crypto.subtle.importKey('raw', raw, { name: 'AES-GCM', length: 256 }, false, ['encrypt', 'decrypt'])
+
 export interface Sealed {
   iv: string
   data: string

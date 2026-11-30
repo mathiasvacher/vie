@@ -6,6 +6,7 @@ import type { Birthday } from '../types'
 import { ageAt, MONTHS, nextBirthday, toISO } from '../utils/agenda'
 import { daysUntil, dueLabel } from '../utils/format'
 import { initials } from '../utils/subscriptions'
+import { birthdayEvent, downloadIcs } from '../utils/ics'
 
 export default function BirthdaysPage() {
   const { birthdays, birthdaysAvailable } = useVault()
@@ -25,6 +26,12 @@ export default function BirthdaysPage() {
         <h1 className="page-title">Anniversaires</h1>
         <p className="muted">{birthdays.length} personne{birthdays.length > 1 ? 's' : ''}</p>
       </div>
+      {birthdaysAvailable && birthdays.length > 0 && (
+        <button className="btn" onClick={() => downloadIcs('anniversaires', birthdays.map(birthdayEvent))} aria-label="Ajouter au calendrier">
+          <Icon name="calendar" />
+          <span className="hide-mobile">Calendrier</span>
+        </button>
+      )}
       {birthdaysAvailable && (
         <button className="btn btn-primary" onClick={() => setEditing(null)}>
           <Icon name="plus" />

@@ -1,6 +1,7 @@
 import type { SubCategory } from '../types'
 
 export const SUB_CATS: Record<SubCategory, string> = {
+  'Logement': '#B9772B',
   'Énergie': '#E8962E',
   'Internet & mobile': '#3B82F6',
   'Cloud & tech': '#7C6CF2',

@@ -21,6 +21,9 @@ import SubscriptionsPage from './pages/subscriptions-page'
 import AgendaPage from './pages/agenda-page'
 import BirthdaysPage from './pages/birthdays-page'
 import ImportPage from './pages/import-page'
+import ContactsPage from './pages/contacts-page'
+import HealthPage from './pages/health-page'
+import SettingsPage from './pages/settings-page'
 
 function Main({ theme, toggle }: { theme: Theme; toggle: () => void }) {
   const { lock } = useVault()
@@ -48,6 +51,15 @@ function Main({ theme, toggle }: { theme: Theme; toggle: () => void }) {
   } else if (section === 'anniversaires') {
     page = <BirthdaysPage />
     active = 'anniversaires'
+  } else if (section === 'contacts') {
+    page = <ContactsPage />
+    active = 'contacts'
+  } else if (section === 'sante') {
+    page = <HealthPage />
+    active = 'sante'
+  } else if (section === 'reglages') {
+    page = <SettingsPage />
+    active = 'reglages'
   } else if (section === 'importer') {
     page = <ImportPage />
     active = 'importer'
