@@ -43,6 +43,7 @@ create policy "fiches perso" on public.entries
   for all to authenticated
   using (auth.uid() = user_id) with check (auth.uid() = user_id);
 
+grant usage on schema public to authenticated;
 grant select, insert, update, delete on public.vault_profile to authenticated;
 grant select, insert, update, delete on public.entries       to authenticated;
 revoke all on public.vault_profile from anon;
