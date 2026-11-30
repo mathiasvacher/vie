@@ -1,6 +1,6 @@
 import CatIcon from '../components/cat-icon'
 import EmptyState from '../components/empty-state'
-import { EntryList } from '../components/entry-card'
+import EntryGrid from '../components/entry-grid'
 import Icon from '../components/icon'
 import { useState } from 'react'
 import { useVault } from '../context/vault-context'
@@ -54,7 +54,7 @@ export default function CategoryPage({ cat }: { cat: CategoryId }) {
                 <span className="muted small">{g.items.length}</span>
               </div>
             )}
-            <EntryList entries={g.items} />
+            <EntryGrid entries={g.items} />
           </section>
         ))
       ) : (

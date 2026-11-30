@@ -98,32 +98,32 @@ export default function EntryPage({ id }: { id: string }) {
             <div className="section-head">
               <h2>Documents</h2>
             </div>
-            <div className="list">
-              {e.files.map((f) =>
-                f.kind === 'drive' ? (
-                  <a key={f.id} className="tile file-row" href={f.url} target="_blank" rel="noopener noreferrer">
-                    <span className="file-icon drive">
-                      <Icon name="drive" />
+            <div className="doc-grid">
+              {e.files.map((f) => {
+                const ext = (f.kind === 'file' ? f.type : '').split('/')[1] ?? ''
+                const label = f.kind === 'drive' ? 'Google Drive' : ext === 'pdf' ? 'PDF' : f.type.startsWith('image/') ? 'Image' : 'Fichier'
+                const inner = (
+                  <>
+                    <span className={`doc-thumb${f.kind === 'drive' ? ' drive' : ''}`}>
+                      <Icon name={f.kind === 'drive' ? 'drive' : 'file'} size={34} />
+                      <span className="doc-count">{label}</span>
                     </span>
-                    <span className="entry-main">
-                      <span className="entry-title">{f.name}</span>
-                      <span className="entry-meta">Google Drive</span>
+                    <span className="doc-info">
+                      <span className="doc-title">{f.name}</span>
+                      <span className="doc-meta">{f.kind === 'file' ? `Chiffré · ${fmtSize(f.size)}` : 'Ouvrir dans Drive'}</span>
                     </span>
-                    <Icon name="external" size={18} />
+                  </>
+                )
+                return f.kind === 'drive' ? (
+                  <a key={f.id} className="tile doc-card" href={f.url} target="_blank" rel="noopener noreferrer" style={{ '--cat': c.color } as React.CSSProperties}>
+                    {inner}
                   </a>
                 ) : (
-                  <button key={f.id} className="tile file-row" onClick={() => setOpen(f)}>
-                    <span className="file-icon">
-                      <Icon name="file" />
-                    </span>
-                    <span className="entry-main">
-                      <span className="entry-title">{f.name}</span>
-                      <span className="entry-meta">Chiffré dans l'appli · {fmtSize(f.size)}</span>
-                    </span>
-                    <span className="muted small">Ouvrir</span>
+                  <button key={f.id} className="tile doc-card" onClick={() => setOpen(f)} style={{ '--cat': c.color } as React.CSSProperties}>
+                    {inner}
                   </button>
-                ),
-              )}
+                )
+              })}
             </div>
           </section>
         )}

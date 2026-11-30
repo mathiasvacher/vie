@@ -110,7 +110,7 @@ export interface ImportResult {
   /** documents qui n'ont pas pu être envoyés (relancer l'import pour réessayer) */
   failedFiles: string[]
   contacts: { added: number; skipped: number }
-  health: { added: number; skipped: number }
+  health: { added: number; skipped: number; updated: number }
   orders: { added: number; skipped: number }
   accounts: { added: number; skipped: number }
   birthdays: { added: number; skipped: number }

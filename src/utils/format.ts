@@ -21,7 +21,8 @@ export function dueLabel(d: number) {
   if (d === 0) return "aujourd'hui"
   if (d === 1) return 'demain'
   if (d < 60) return `dans ${d} j`
-  return `dans ${Math.round(d / 30)} mois`
+  if (d < 730) return `dans ${Math.round(d / 30)} mois`
+  return `dans ${Math.round(d / 365)} ans`
 }
 
 export const dueClass = (d: number) => (d < 0 ? 'due-late' : d <= 30 ? 'due-soon' : 'due-later')

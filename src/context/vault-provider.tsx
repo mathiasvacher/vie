@@ -504,7 +504,7 @@ export function VaultProvider({ children }: { children: ReactNode }) {
           entries: { added: 0, skipped: 0, updated: 0 },
           failedFiles: [],
           contacts: { added: 0, skipped: 0 },
-          health: { added: 0, skipped: 0 },
+          health: { added: 0, skipped: 0, updated: 0 },
           orders: { added: 0, skipped: 0 },
           accounts: { added: 0, skipped: 0 },
           birthdays: { added: 0, skipped: 0 },
@@ -646,21 +646,42 @@ export function VaultProvider({ children }: { children: ReactNode }) {
           }
         } else res.contacts.skipped = data.contacts?.length ?? 0
 
-        // Suivi médical : doublon si même importKey (ou même type + titre + date)
+        // Suivi médical : doublon si même importKey (ou même type + titre + date).
+        // Un élément déjà présent mais vide (ex. groupe sanguin) est complété.
         const newHealth: HealthItem[] = []
+        const updHealth: HealthItem[] = []
         if (healthAvailable) {
-          const hKeys = new Set(health.flatMap((x) => [x.importKey, `${x.kind}|${norm(x.title)}|${x.date}`].filter(Boolean) as string[]))
+          const hKey = (x: { kind: string; title: string; date: string }) => `${x.kind}|${norm(x.title)}|${x.date}`
+          const byHKey = new Map<string, HealthItem>()
+          for (const x of health) {
+            if (x.importKey) byHKey.set(x.importKey, x)
+            byHKey.set(hKey(x), x)
+          }
           for (const p of data.health ?? []) {
             onProgress?.('Suivi médical…')
-            const kb = `${p.kind}|${norm(p.title)}|${p.date}`
-            if ((p.importKey && hKeys.has(p.importKey)) || hKeys.has(kb)) {
-              res.health.skipped++
+            const found = (p.importKey && byHKey.get(p.importKey)) || byHKey.get(hKey(p))
+            if (found) {
+              const fill = (['value', 'time', 'who', 'next'] as const).filter((f) => p[f] && !found[f])
+              const dateChanged = p.kind === 'appointment' && p.date && p.date !== found.date && found.notes?.includes('à préciser')
+              if (fill.length || dateChanged) {
+                const { id, created_at, updated_at, ...cur } = found
+                void created_at
+                void updated_at
+                const next: HealthPayload = { ...cur }
+                for (const f of fill) next[f] = p[f]
+                if (dateChanged) next.date = p.date
+                if (p.notes !== undefined && (found.notes === 'À compléter' || dateChanged)) next.notes = p.notes
+                const row = await b.saveRow('health', { id, ...(await C.encryptJSON(k, next)) })
+                updHealth.push({ ...next, id, created_at: row.created_at, updated_at: row.updated_at })
+                res.health.updated++
+              } else res.health.skipped++
               continue
             }
             const row = await b.saveRow('health', { id: crypto.randomUUID(), ...(await C.encryptJSON(k, p)) })
-            newHealth.push({ ...p, id: row.id, created_at: row.created_at, updated_at: row.updated_at })
-            if (p.importKey) hKeys.add(p.importKey)
-            hKeys.add(kb)
+            const item = { ...p, id: row.id, created_at: row.created_at, updated_at: row.updated_at }
+            newHealth.push(item)
+            if (p.importKey) byHKey.set(p.importKey, item)
+            byHKey.set(hKey(p), item)
             res.health.added++
           }
         } else res.health.skipped = data.health?.length ?? 0
@@ -740,7 +761,8 @@ export function VaultProvider({ children }: { children: ReactNode }) {
         const upd = new Map(updated.map((e) => [e.id, e]))
         setEntries((prev) => [...newEntries, ...prev.map((e) => upd.get(e.id) ?? e)].sort(byUpdated))
         setContacts((prev) => [...newContacts, ...prev])
-        setHealth((prev) => [...newHealth, ...prev])
+        const updH = new Map(updHealth.map((h) => [h.id, h]))
+        setHealth((prev) => [...newHealth, ...prev.map((h) => updH.get(h.id) ?? h)])
         setBirthdays((prev) => [...newBdays, ...prev])
         setSubs((prev) => [...newSubs, ...prev])
         return res

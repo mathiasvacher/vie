@@ -90,7 +90,8 @@ export default function ImportPage() {
           <p>
             ✅ Ajoutés : {result.entries.added} fiches, {result.birthdays.added} anniversaires, {result.subscriptions.added} abonnements,{' '}
             {result.contacts.added} contacts, {result.health.added} éléments médicaux, {result.orders.added} commandes, {result.accounts.added} comptes.
-            {result.entries.updated > 0 && ` ${result.entries.updated} fiches existantes complétées (sous-catégories, mots-clés, noms des documents).`}
+            {result.entries.updated > 0 && ` ${result.entries.updated} fiches existantes complétées.`}
+            {result.health.updated > 0 && ` ${result.health.updated} infos médicales complétées.`}
             {(() => {
               const s =
                 result.entries.skipped + result.birthdays.skipped + result.subscriptions.skipped + result.contacts.skipped + result.health.skipped + result.orders.skipped + result.accounts.skipped
