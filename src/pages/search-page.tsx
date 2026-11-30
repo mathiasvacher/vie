@@ -22,7 +22,7 @@ const entryText = (e: Entry) =>
     .join(' ')
 
 export default function SearchPage({ query }: { query: string }) {
-  const { entries, contacts, subs, birthdays, health } = useVault()
+  const { entries, contacts, subs, birthdays, health, orders } = useVault()
   const q = parseQuery(query)
 
   const hits = entries
@@ -37,7 +37,8 @@ export default function SearchPage({ query }: { query: string }) {
   const sbs = subs.filter((s) => matches(q, [s.name, s.category, s.notes ?? ''].join(' ')))
   const bds = birthdays.filter((b) => matches(q, [b.name, b.notes ?? '', 'anniversaire'].join(' ')))
   const hs = health.filter((h) => matches(q, [h.title, h.who, h.value, h.notes, 'sante medical'].filter(Boolean).join(' ')))
-  const total = hits.length + cts.length + sbs.length + bds.length + hs.length
+  const ods = orders.filter((o) => matches(q, [o.merchant, o.account, o.notes, 'commande colis', ...o.items.map((i) => i.name)].filter(Boolean).join(' ')))
+  const total = hits.length + cts.length + sbs.length + bds.length + hs.length + ods.length
 
   return (
     <>
@@ -105,6 +106,27 @@ export default function SearchPage({ query }: { query: string }) {
                 <span className="entry-main">
                   <span className="entry-title">{c.name}</span>
                   <span className="entry-meta">{[c.role, ...c.phones].filter(Boolean).join(' · ')}</span>
+                </span>
+              </a>
+            ))}
+          </div>
+        </section>
+      )}
+
+      {ods.length > 0 && (
+        <section className="section">
+          <div className="section-head">
+            <h2>Commandes</h2>
+          </div>
+          <div className="list">
+            {ods.map((o) => (
+              <a key={o.id} className="tile file-row" href="#/commandes">
+                <span className="file-icon">
+                  <Icon name="box" />
+                </span>
+                <span className="entry-main">
+                  <span className="entry-title">{o.merchant}</span>
+                  <span className="entry-meta">{o.items.map((i) => i.name).join(', ')}</span>
                 </span>
               </a>
             ))}

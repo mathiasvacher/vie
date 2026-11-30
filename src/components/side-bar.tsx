@@ -30,6 +30,10 @@ export default function SideBar({ active, theme, toggleTheme }: { active: string
           <Icon name="cake" />
           <span>Anniversaires</span>
         </a>
+        <a className={cls('commandes')} href="#/commandes">
+          <Icon name="box" />
+          <span>Commandes</span>
+        </a>
         <a className={cls('sante')} href="#/sante">
           <Icon name="stethoscope" />
           <span>Suivi médical</span>

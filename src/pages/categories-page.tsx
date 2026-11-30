@@ -6,6 +6,10 @@ export default function CategoriesPage() {
     <>
       <h1 className="page-title">Rubriques</h1>
       <div className="section quick-links">
+        <a className="tile quick-link" href="#/commandes">
+          <Icon name="box" />
+          <span>Commandes</span>
+        </a>
         <a className="tile quick-link" href="#/anniversaires">
           <Icon name="cake" />
           <span>Anniversaires</span>

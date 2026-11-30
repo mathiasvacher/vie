@@ -172,3 +172,29 @@
 .toggle-row { flex-direction: row; align-items: flex-start; gap: 12px; font-weight: 400; cursor: pointer;
   input { width: 22px; height: 22px; min-height: 0; margin-top: 2px; accent-color: var(--accent); flex: none; }
 }
+
+/* ---------- commandes ---------- */
+.order-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(300px, 1fr)); gap: 10px; }
+.order-card { padding: 14px; display: flex; flex-direction: column; gap: 10px; border-left: 4px solid var(--cat); }
+.order-head { display: flex; align-items: flex-start; gap: 10px; border: 0; background: none; padding: 0; color: inherit; font: inherit; text-align: left; cursor: pointer;
+  .meta { flex: 1; min-width: 0; display: flex; flex-direction: column; b { font-size: 16px; } }
+}
+.order-amount { font-weight: 700; font-size: 17px; white-space: nowrap; }
+.order-items { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: 6px;
+  li { display: flex; align-items: center; gap: 10px; font-size: 14px; > span:first-of-type { flex: 1; } }
+}
+.check { width: 24px; height: 24px; border-radius: 7px; border: 2px solid var(--line-color); background: var(--background-color-box);
+  display: grid; place-items: center; flex: none; cursor: pointer; color: var(--accent-ink); padding: 0;
+  &.on { background: var(--accent); border-color: var(--accent); }
+}
+.struck { text-decoration: line-through; color: var(--grey-text); }
+.order-actions { display: flex; align-items: center; gap: 8px; flex-wrap: wrap;
+  .status-pill { font-size: 12px; font-weight: 700; padding: 4px 10px; border-radius: 99px; margin-right: auto;
+    color: var(--cat); background: color-mix(in srgb, var(--cat) 13%, transparent); }
+  .btn { min-height: 34px; padding: 6px 12px; }
+}
+.section-head h2 .muted { font-weight: 400; }
+.orders-tile { display: flex; align-items: center; gap: 12px; padding: 12px 14px; margin-top: 12px;
+  > svg { transform: rotate(180deg); color: var(--grey-text); }
+  .entry-meta { white-space: normal; }
+}

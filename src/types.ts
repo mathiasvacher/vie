@@ -160,3 +160,34 @@ export interface HealthItem extends HealthPayload {
   created_at: string
   updated_at: string
 }
+
+/** En cours → Reçue → (Gardée) ou À renvoyer → Renvoyée → Remboursée */
+export type OrderStatus = 'ordered' | 'received' | 'to_return' | 'returned' | 'refunded' | 'done'
+
+export interface OrderItem {
+  name: string
+  done: boolean
+  amount?: number | null
+}
+
+/** Commande en ligne : chiffrée comme les fiches */
+export interface OrderPayload {
+  merchant: string
+  amount: number | null
+  status: OrderStatus
+  items: OrderItem[]
+  /** compte / email utilisé (ex. inutile.mv) */
+  account?: string
+  notes?: string
+  /** date de la commande (AAAA-MM-JJ) */
+  date?: string
+  /** lien de suivi du colis */
+  tracking?: string
+  importKey?: string
+}
+
+export interface Order extends OrderPayload {
+  id: string
+  created_at: string
+  updated_at: string
+}

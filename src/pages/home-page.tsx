@@ -6,6 +6,7 @@ import { plural } from '../utils/format'
 import { buildAgenda } from '../utils/agenda'
 import AgendaList from '../components/agenda-list'
 import SubsTile from '../components/subscriptions/subs-tile'
+import OrdersTile from '../components/orders-tile'
 
 export default function HomePage() {
   const { entries, birthdays, subs, health } = useVault()
@@ -16,6 +17,7 @@ export default function HomePage() {
       <p className="muted page-sub">{plural(entries.length, 'fiche')} dans ton coffre.</p>
 
       <SubsTile />
+      <OrdersTile />
 
       <section className="section">
         <div className="section-head">

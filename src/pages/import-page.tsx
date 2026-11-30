@@ -4,7 +4,7 @@ import { useVault, type ImportFile, type ImportResult } from '../context/vault-c
 import { toast } from '../utils/toast'
 
 export default function ImportPage() {
-  const { importData, birthdaysAvailable, subsAvailable, contactsAvailable, healthAvailable } = useVault()
+  const { importData, birthdaysAvailable, subsAvailable, contactsAvailable, healthAvailable, ordersAvailable } = useVault()
   const [data, setData] = useState<ImportFile | null>(null)
   const [fileName, setFileName] = useState('')
   const [err, setErr] = useState('')
@@ -73,6 +73,9 @@ export default function ImportPage() {
               <li>
                 <b>{data.health?.length ?? 0}</b> éléments de suivi médical{!healthAvailable && ' (table non créée : ignorés)'}
               </li>
+              <li>
+                <b>{data.orders?.length ?? 0}</b> commandes{!ordersAvailable && ' (table non créée : ignorées)'}
+              </li>
             </ul>
             <button className="btn btn-primary align-start" onClick={run} disabled={!!busy}>
               {busy ?? 'Importer et chiffrer'}
@@ -83,10 +86,11 @@ export default function ImportPage() {
         {result && (
           <p>
             ✅ Ajoutés : {result.entries.added} fiches, {result.birthdays.added} anniversaires, {result.subscriptions.added} abonnements,{' '}
-            {result.contacts.added} contacts, {result.health.added} éléments médicaux.
+            {result.contacts.added} contacts, {result.health.added} éléments médicaux, {result.orders.added} commandes.
             {result.entries.updated > 0 && ` ${result.entries.updated} fiches existantes complétées (sous-catégories, mots-clés, noms des documents).`}
             {(() => {
-              const s = result.entries.skipped + result.birthdays.skipped + result.subscriptions.skipped + result.contacts.skipped + result.health.skipped
+              const s =
+                result.entries.skipped + result.birthdays.skipped + result.subscriptions.skipped + result.contacts.skipped + result.health.skipped + result.orders.skipped
               return s > 0 ? ` ${s} déjà présents ou ignorés.` : ''
             })()}
           </p>
