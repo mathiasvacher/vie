@@ -1,5 +1,6 @@
-import { useState, type FormEvent, type ReactNode } from 'react'
+import { useEffect, useRef, useState, type FormEvent, type ReactNode } from 'react'
 import { bioError, biometricEnrolled, unlockBiometric } from '../services/biometric'
+import { mark } from '../utils/timing'
 import { useVault } from '../context/vault-context'
 import { isDemo } from '../services/backend'
 
@@ -82,16 +83,30 @@ export function UnlockPage() {
   const uid = user?.id ?? 'demo'
   const bio = !creating && biometricEnrolled(uid)
 
-  const faceId = async () => {
+  const faceId = async (auto = false) => {
     setBusy(true)
     setErr('')
     try {
-      await unlockWithRawKey(await unlockBiometric(uid))
+      mark('Face ID demandé')
+      const raw = await unlockBiometric(uid)
+      mark('Face ID validé')
+      await unlockWithRawKey(raw)
     } catch (e2) {
-      setErr(bioError(e2) + ' Tu peux aussi utiliser ta phrase secrète.')
+      // Lancement automatique refusé par le navigateur : on attend simplement un appui
+      if (!(auto && (e2 as Error)?.name === 'NotAllowedError')) setErr(bioError(e2) + ' Tu peux aussi utiliser ta phrase secrète.')
       setBusy(false)
     }
   }
+
+  // Face ID se lance tout seul à l'ouverture (si le navigateur l'autorise)
+  const autoTried = useRef(false)
+  useEffect(() => {
+    if (bio && !autoTried.current && document.visibilityState === 'visible') {
+      autoTried.current = true
+      faceId(true)
+    }
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [bio])
   const [busy, setBusy] = useState(false)
   const [err, setErr] = useState('')
 
@@ -129,7 +144,7 @@ export function UnlockPage() {
         <h1>Déverrouiller</h1>
       )}
       {bio && (
-        <button className="btn btn-primary" onClick={faceId} disabled={busy}>
+        <button className="btn btn-primary" onClick={() => faceId()} disabled={busy}>
           Déverrouiller avec Face ID / Touch ID
         </button>
       )}

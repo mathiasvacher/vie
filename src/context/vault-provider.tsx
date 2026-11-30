@@ -2,6 +2,7 @@ import { useCallback, useEffect, useMemo, useRef, useState, type ReactNode } fro
 import { AUTO_LOCK_MINUTES } from '../config'
 import { clearCache, createBackend, fetchSnapshot, withCachePatch, readCache, writeCache, type Backend, type Snapshot, type Table } from '../services/backend'
 import * as C from '../services/crypto'
+import { mark, saveTiming } from '../utils/timing'
 import type {
   Birthday,
   BirthdayPayload,
@@ -61,6 +62,13 @@ const fileKey = (n: string) =>
     .replace(/\s+/g, ' ')
     .trim()
 
+// Profil du coffre (sel + valeur de contrôle) et dernier utilisateur : rien de secret,
+// gardés sur l'appareil pour afficher l'écran de déverrouillage sans attendre le serveur.
+const profileKey = (uid: string) => `vie-profile:${uid}`
+const rememberProfile = (uid: string, p: VaultProfile | null) => {
+  if (p) localStorage.setItem(profileKey(uid), JSON.stringify(p))
+}
+
 type Row<T> = T & { id: string; created_at: string; updated_at: string }
 
 async function decryptAll<T>(k: CryptoKey, rows: EncryptedRow[]): Promise<Row<T>[]> {
@@ -98,6 +106,7 @@ export function VaultProvider({ children }: { children: ReactNode }) {
   const keyRef = useRef<CryptoKey | null>(null)
   // Données chiffrées téléchargées pendant l'écran de déverrouillage (Face ID / phrase)
   const prefetchRef = useRef<Promise<Snapshot> | null>(null)
+  const backendRef = useRef<Promise<Backend> | null>(null)
 
   // Dès l'écran de déverrouillage, on télécharge les données chiffrées en parallèle
   useEffect(() => {
@@ -110,10 +119,12 @@ export function VaultProvider({ children }: { children: ReactNode }) {
     }
   }, [phase, backend, user])
 
-  const afterLogin = useCallback(async (b: Backend) => {
+  const afterLogin = useCallback(async (b: Backend, u: VaultUser) => {
     try {
-      setProfile(await withTimeout(b.getProfile(), 20_000, 'profil du coffre'))
-      setPhase('unlock')
+      const p = await withTimeout(b.getProfile(), 20_000, 'profil du coffre')
+      setProfile(p)
+      rememberProfile(u.id, p)
+      setPhase((ph) => (ph === 'ready' ? ph : 'unlock'))
     } catch (e) {
       console.error(e)
       setError("Le schéma de base de données semble absent. As-tu exécuté supabase/schema.sql ?")
@@ -123,17 +134,55 @@ export function VaultProvider({ children }: { children: ReactNode }) {
 
   useEffect(() => {
     ;(async () => {
+      mark('démarrage')
+      // Ouverture instantanée : dernier utilisateur + profil connus sur cet appareil
+      let fast = false
       try {
-        const b = await createBackend()
+        const lu = JSON.parse(localStorage.getItem('vie-last-user') || 'null') as VaultUser | null
+        const lp = lu && (JSON.parse(localStorage.getItem(profileKey(lu.id)) || 'null') as VaultProfile | null)
+        if (lu && lp) {
+          setUser(lu)
+          setProfile(lp)
+          setPhase('unlock')
+          mark('écran de déverrouillage')
+          fast = true
+        }
+      } catch {
+        /* cache illisible : chemin normal */
+      }
+      try {
+        backendRef.current = createBackend()
+        const b = await backendRef.current
         setBackend(b)
         const u = await withTimeout(b.getUser(), 20_000, 'session')
+        mark('session vérifiée')
+        if (u) localStorage.setItem('vie-last-user', JSON.stringify(u))
         setUser(u)
-        if (u) await afterLogin(b)
-        else setPhase('login')
+        if (u) {
+          if (fast) {
+            // Vérification du profil en arrière-plan
+            b.getProfile()
+              .then((p) => {
+                if (p) {
+                  setProfile(p)
+                  rememberProfile(u.id, p)
+                }
+              })
+              .catch(() => {})
+          } else {
+            await afterLogin(b, u)
+            mark('écran de déverrouillage')
+          }
+        } else {
+          localStorage.removeItem('vie-last-user')
+          setPhase('login')
+        }
       } catch (e) {
         console.error(e)
-        setError('Impossible de joindre le serveur. Vérifie ta connexion et la configuration.')
-        setPhase('error')
+        if (!fast) {
+          setError('Impossible de joindre le serveur. Vérifie ta connexion et la configuration.')
+          setPhase('error')
+        }
       }
     })()
   }, [afterLogin])
@@ -173,6 +222,12 @@ export function VaultProvider({ children }: { children: ReactNode }) {
       if (!backend) throw new Error('Backend non prêt')
       return user ? withCachePatch(backend, user.id) : backend
     }
+    /** Backend, en attendant sa création si le déverrouillage a été plus rapide */
+    const ready = async () => {
+      const b = backend ?? (backendRef.current ? await backendRef.current : null)
+      if (!b) throw new Error('Backend non prêt')
+      return user ? withCachePatch(b, user.id) : b
+    }
     const key = () => {
       if (!keyRef.current) throw new Error('Coffre verrouillé')
       return keyRef.current
@@ -204,10 +259,13 @@ export function VaultProvider({ children }: { children: ReactNode }) {
       prefetchRef.current = null
       const cached = readCache(uid)
       keyRef.current = k
+      mark('clé obtenue')
       if (cached?.entries) {
         // Ouverture instantanée depuis le cache, puis mise à jour depuis le serveur
         await apply(k, cached)
         setPhase('ready')
+        mark('coffre ouvert (cache)')
+        saveTiming()
         fresh
           .then(async (snap) => {
             if (keyRef.current !== k) return
@@ -221,6 +279,8 @@ export function VaultProvider({ children }: { children: ReactNode }) {
       await apply(k, snap)
       writeCache(uid, snap)
       setPhase('ready')
+      mark('coffre ouvert (serveur)')
+      saveTiming()
     }
 
     /** Enregistre une ligne chiffrée et met à jour la liste correspondante */
@@ -255,8 +315,10 @@ export function VaultProvider({ children }: { children: ReactNode }) {
 
       async signIn(email, password) {
         const b = need()
-        setUser(await b.signIn(email, password))
-        await afterLogin(b)
+        const u = await b.signIn(email, password)
+        localStorage.setItem('vie-last-user', JSON.stringify(u))
+        setUser(u)
+        await afterLogin(b, u)
       },
 
       async signOut() {
@@ -266,7 +328,11 @@ export function VaultProvider({ children }: { children: ReactNode }) {
         setBirthdays([])
         setContacts([])
         setHealth([])
-        if (user) clearCache(user.id)
+        if (user) {
+          clearCache(user.id)
+          localStorage.removeItem(profileKey(user.id))
+        }
+        localStorage.removeItem('vie-last-user')
         prefetchRef.current = null
         await need().signOut()
         setUser(null)
@@ -275,7 +341,7 @@ export function VaultProvider({ children }: { children: ReactNode }) {
       },
 
       async unlock(passphrase) {
-        const b = need()
+        const b = await ready()
         let k: CryptoKey
         if (!profile) {
           const salt = C.newSalt()
@@ -284,6 +350,7 @@ export function VaultProvider({ children }: { children: ReactNode }) {
           const p: VaultProfile = { salt, iterations: C.ITERATIONS, check_iv: chk.iv, check_data: chk.data }
           await withTimeout(b.createProfile(p), 20_000, 'création du coffre')
           setProfile(p)
+          if (user) rememberProfile(user.id, p)
         } else {
           k = await C.deriveKey(passphrase, profile.salt, profile.iterations)
           if (!(await C.verifyCheck(k, profile.check_iv, profile.check_data))) throw new Error('Phrase secrète incorrecte.')
@@ -295,7 +362,7 @@ export function VaultProvider({ children }: { children: ReactNode }) {
         if (!profile) throw new Error('Coffre non initialisé')
         const k = await C.importRawKey(raw)
         if (!(await C.verifyCheck(k, profile.check_iv, profile.check_data))) throw new Error('Clé Face ID invalide : déverrouille avec ta phrase secrète.')
-        await loadAll(need(), k)
+        await loadAll(await ready(), k)
       },
 
       lock,

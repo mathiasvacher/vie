@@ -16,6 +16,7 @@ import {
 import * as C from '../services/crypto'
 import type { Theme } from '../hooks/use-theme'
 import { toast } from '../utils/toast'
+import { lastTiming } from '../utils/timing'
 
 type Step = 'idle' | 'pass' | 'create' | 'confirm'
 
@@ -176,6 +177,30 @@ export default function SettingsPage({ theme, toggleTheme }: { theme: Theme; tog
           {err && <p className="error">{err}</p>}
         </div>
       </section>
+
+      {(() => {
+        const t = lastTiming()
+        if (!t) return null
+        const entries = Object.entries(t.marks).sort((a, b) => a[1] - b[1])
+        return (
+          <section className="section">
+            <div className="section-head">
+              <h2>Dernier déverrouillage</h2>
+              <span className="muted small">{new Date(t.at).toLocaleString('fr-FR')}</span>
+            </div>
+            <dl className="tile fields">
+              {entries.map(([k, v], i) => (
+                <div key={k}>
+                  <dt>{k}</dt>
+                  <dd>
+                    {(v / 1000).toFixed(1)} s{i > 0 ? ` (+${((v - entries[i - 1][1]) / 1000).toFixed(1)} s)` : ''}
+                  </dd>
+                </div>
+              ))}
+            </dl>
+          </section>
+        )
+      })()}
 
       <section className="section">
         <div className="section-head">
