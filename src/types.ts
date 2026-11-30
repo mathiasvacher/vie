@@ -10,6 +10,8 @@ export interface StoredFile {
   name: string
   type: string
   size: number
+  /** mots-clés du document (pour la recherche) */
+  keywords?: string[]
 }
 
 /** Document laissé sur Google Drive, référencé par lien */
@@ -18,6 +20,8 @@ export interface DriveLink {
   id: string
   url: string
   name: string
+  /** mots-clés du document (pour la recherche) */
+  keywords?: string[]
 }
 
 export type Attachment = StoredFile | DriveLink

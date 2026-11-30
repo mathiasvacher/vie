@@ -84,7 +84,7 @@ export default function ImportPage() {
           <p>
             ✅ Ajoutés : {result.entries.added} fiches, {result.birthdays.added} anniversaires, {result.subscriptions.added} abonnements,{' '}
             {result.contacts.added} contacts, {result.health.added} éléments médicaux.
-            {result.entries.updated > 0 && ` ${result.entries.updated} fiches existantes rangées en sous-catégories.`}
+            {result.entries.updated > 0 && ` ${result.entries.updated} fiches existantes complétées (sous-catégories, mots-clés, noms des documents).`}
             {(() => {
               const s = result.entries.skipped + result.birthdays.skipped + result.subscriptions.skipped + result.contacts.skipped + result.health.skipped
               return s > 0 ? ` ${s} déjà présents ou ignorés.` : ''

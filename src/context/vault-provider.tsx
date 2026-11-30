@@ -347,11 +347,60 @@ export function VaultProvider({ children }: { children: ReactNode }) {
           onProgress?.(`Fiches ${i + 1}/${list.length}…`)
           const found = (p.importKey && byKey.get(p.importKey)) || byKey.get(`${p.category}|${norm(p.title)}`)
           if (found) {
-            if (p.subcategory && !found.subcategory) {
-              const { id, created_at, updated_at, ...payload } = found
-              void created_at
-              void updated_at
-              const next: EntryPayload = { ...payload, subcategory: p.subcategory }
+            // Fiche déjà présente : on la complète sans écraser tes modifications
+            const { id, created_at, updated_at, ...cur } = found
+            void created_at
+            void updated_at
+            const next: EntryPayload = { ...cur, tags: [...cur.tags], fields: [...cur.fields], files: [...cur.files] }
+            let changed = false
+            if (p.subcategory && !next.subcategory) {
+              next.subcategory = p.subcategory
+              changed = true
+            }
+            if (p.expires && !next.expires) {
+              next.expires = p.expires
+              changed = true
+            }
+            if (p.date && !next.date) {
+              next.date = p.date
+              changed = true
+            }
+            for (const t of p.tags ?? [])
+              if (!next.tags.some((x) => norm(x) === norm(t))) {
+                next.tags.push(t)
+                changed = true
+              }
+            for (const f of p.fields ?? [])
+              if (!next.fields.some((x) => norm(x.label) === norm(f.label))) {
+                next.fields.push(f)
+                changed = true
+              }
+            for (const f of p.files ?? []) {
+              const i =
+                f.kind === 'upload'
+                  ? next.files.findIndex((x) => x.kind === 'file' && (x.name === f.origName || x.name === f.name))
+                  : next.files.findIndex((x) => x.id === f.id)
+              if (i >= 0) {
+                const cur2 = next.files[i]
+                const kw = f.keywords ?? []
+                if (cur2.name !== f.name || JSON.stringify(cur2.keywords ?? []) !== JSON.stringify(kw)) {
+                  next.files[i] = { ...cur2, name: f.name, keywords: kw }
+                  changed = true
+                }
+              } else if (f.kind !== 'upload') {
+                next.files.push(f)
+                changed = true
+              } else {
+                onProgress?.(`Fiches ${i + 1}/${list.length} · chiffrement de ${f.name}…`)
+                const fid = crypto.randomUUID()
+                const path = b.filePath(fid)
+                const bytes = C.fromB64(f.dataB64)
+                await b.uploadFile(path, await C.encryptBytes(k, bytes.buffer))
+                next.files.push({ kind: 'file', id: fid, path, name: f.name, type: f.type, size: bytes.byteLength, keywords: f.keywords })
+                changed = true
+              }
+            }
+            if (changed) {
               const row = await b.saveRow('entries', { id, ...(await C.encryptJSON(k, next)) })
               updated.push({ ...next, id, created_at: row.created_at, updated_at: row.updated_at })
               res.entries.updated++
@@ -370,7 +419,7 @@ export function VaultProvider({ children }: { children: ReactNode }) {
             const path = b.filePath(fid)
             const bytes = C.fromB64(f.dataB64)
             await b.uploadFile(path, await C.encryptBytes(k, bytes.buffer))
-            files.push({ kind: 'file', id: fid, path, name: f.name, type: f.type, size: bytes.byteLength })
+            files.push({ kind: 'file', id: fid, path, name: f.name, type: f.type, size: bytes.byteLength, keywords: f.keywords })
           }
           const payload: EntryPayload = { date: '', expires: '', tags: [], fields: [], notes: '', ...p, files }
           const row = await b.saveRow('entries', { id: crypto.randomUUID(), ...(await C.encryptJSON(k, payload)) })

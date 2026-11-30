@@ -72,6 +72,9 @@ export interface ImportUpload {
   name: string
   type: string
   dataB64: string
+  /** nom donné lors d'un import précédent (pour retrouver le fichier déjà envoyé) */
+  origName?: string
+  keywords?: string[]
 }
 
 export interface ImportFile {
