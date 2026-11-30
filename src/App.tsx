@@ -58,7 +58,7 @@ function Main({ theme, toggle }: { theme: Theme; toggle: () => void }) {
     page = <HealthPage />
     active = 'sante'
   } else if (section === 'reglages') {
-    page = <SettingsPage />
+    page = <SettingsPage theme={theme} toggleTheme={toggle} />
     active = 'reglages'
   } else if (section === 'importer') {
     page = <ImportPage />
@@ -94,9 +94,9 @@ function Main({ theme, toggle }: { theme: Theme; toggle: () => void }) {
             <Icon name="plus" />
             <span>Nouvelle fiche</span>
           </a>
-          <button className="btn icon-btn only-mobile" onClick={toggle} aria-label={theme === 'dark' ? 'Thème clair' : 'Thème sombre'}>
-            <Icon name={theme === 'dark' ? 'sun' : 'moon'} />
-          </button>
+          <a className="btn icon-btn only-mobile" href="#/reglages" aria-label="Réglages">
+            <Icon name="settings" />
+          </a>
           <button className="btn icon-btn only-mobile" onClick={lock} aria-label="Verrouiller">
             <Icon name="lock" />
           </button>

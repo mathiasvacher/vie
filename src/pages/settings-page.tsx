@@ -14,11 +14,12 @@ import {
   type PendingPasskey,
 } from '../services/biometric'
 import * as C from '../services/crypto'
+import type { Theme } from '../hooks/use-theme'
 import { toast } from '../utils/toast'
 
 type Step = 'idle' | 'pass' | 'create' | 'confirm'
 
-export default function SettingsPage() {
+export default function SettingsPage({ theme, toggleTheme }: { theme: Theme; toggleTheme: () => void }) {
   const { user, profile, lock, signOut } = useVault()
   const uid = user?.id ?? 'demo'
   const [supported, setSupported] = useState<boolean | null>(null)
@@ -173,6 +174,18 @@ export default function SettingsPage() {
             </div>
           )}
           {err && <p className="error">{err}</p>}
+        </div>
+      </section>
+
+      <section className="section">
+        <div className="section-head">
+          <h2>Apparence</h2>
+        </div>
+        <div className="tile pad row">
+          <button className="btn" onClick={toggleTheme}>
+            <Icon name={theme === 'dark' ? 'sun' : 'moon'} />
+            <span>{theme === 'dark' ? 'Passer en thème clair' : 'Passer en thème sombre'}</span>
+          </button>
         </div>
       </section>
 
