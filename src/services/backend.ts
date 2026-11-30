@@ -28,9 +28,13 @@ export interface Backend {
 
 export async function createBackend(): Promise<Backend> {
   if (isDemo) return new DemoBackend()
-  const { createClient } = await import('@supabase/supabase-js')
+  const { createClient, processLock } = await import('@supabase/supabase-js')
   return new SupabaseBackend(
-    createClient(SUPABASE_URL, SUPABASE_KEY, { auth: { persistSession: true, autoRefreshToken: true } }),
+    createClient(SUPABASE_URL, SUPABASE_KEY, {
+      // Le verrou par défaut (navigator.locks) peut rester bloqué sur iPhone quand l'appli
+      // revient de l'arrière-plan : on utilise un verrou en mémoire, suffisant pour un seul onglet.
+      auth: { persistSession: true, autoRefreshToken: true, lock: processLock },
+    }),
   )
 }
 

@@ -51,8 +51,18 @@ async function getPrf(credId: Uint8Array<ArrayBuffer>, salt: Uint8Array<ArrayBuf
   return out
 }
 
-/** Active Face ID : crée une passkey et y protège la clé brute du coffre. */
-export async function enrollBiometric(userId: string, rawKey: Uint8Array<ArrayBuffer>) {
+// Safari exige que chaque appel Face ID parte directement d'un appui sur un bouton :
+// l'activation se fait donc en étapes, chacune déclenchée par un appui.
+
+export interface PendingPasskey {
+  credId: Uint8Array<ArrayBuffer>
+  salt: Uint8Array<ArrayBuffer>
+  /** secret PRF, si l'appareil le renvoie dès la création */
+  prf: ArrayBuffer | null
+}
+
+/** Étape 1 (appui sur un bouton) : crée la passkey protégée par Face ID. */
+export async function createPasskey(): Promise<PendingPasskey> {
   const salt = rnd(32)
   const cred = (await navigator.credentials.create({
     publicKey: {
@@ -69,15 +79,30 @@ export async function enrollBiometric(userId: string, rawKey: Uint8Array<ArrayBu
     },
   })) as PublicKeyCredential | null
   if (!cred) throw new Error('Création annulée.')
-  const credId = new Uint8Array(cred.rawId)
   const res = cred.getClientExtensionResults() as PrfResults
-  if (res.prf?.enabled === false) throw new Error("Ce navigateur ne permet pas le déverrouillage biométrique pour les sites web.")
-  // Certains appareils ne renvoient le secret qu'à l'authentification : on le redemande
-  const out = res.prf?.results?.first ?? (await getPrf(credId, salt))
+  if (res.prf?.enabled === false) throw new Error('Ce navigateur ne permet pas le déverrouillage biométrique pour les sites web.')
+  return { credId: new Uint8Array(cred.rawId), salt, prf: res.prf?.results?.first ?? null }
+}
+
+/** Étape 2, si besoin (nouvel appui) : récupère le secret PRF en utilisant la passkey. */
+export const confirmPasskey = async (p: PendingPasskey): Promise<PendingPasskey> => ({ ...p, prf: await getPrf(p.credId, p.salt) })
+
+/** Dernière étape : protège la clé brute du coffre avec le secret PRF et l'enregistre sur cet appareil. */
+export async function savePasskey(userId: string, p: PendingPasskey, rawKey: Uint8Array<ArrayBuffer>) {
+  if (!p.prf) throw new Error('Secret Face ID manquant.')
   const iv = rnd(12)
-  const wrapped = await crypto.subtle.encrypt({ name: 'AES-GCM', iv }, await prfKey(out), rawKey)
-  const s: Stored = { credId: toB64(credId), salt: toB64(salt), iv: toB64(iv), wrapped: toB64(wrapped) }
+  const wrapped = await crypto.subtle.encrypt({ name: 'AES-GCM', iv }, await prfKey(p.prf), rawKey)
+  const s: Stored = { credId: toB64(p.credId), salt: toB64(p.salt), iv: toB64(iv), wrapped: toB64(wrapped) }
   localStorage.setItem(storeKey(userId), JSON.stringify(s))
+}
+
+/** Message lisible pour les erreurs WebAuthn */
+export function bioError(e: unknown) {
+  const err = e as Error
+  if (err?.name === 'NotAllowedError') return 'Face ID a été annulé ou a expiré. Réessaie en appuyant sur le bouton.'
+  if (err?.name === 'InvalidStateError') return 'Une passkey Vie existe déjà sur cet appareil : réessaie, ou supprime-la dans Réglages › Mots de passe.'
+  if (err?.name === 'NotSupportedError') return 'Cet appareil ne permet pas Face ID pour les sites web.'
+  return err?.message || String(e)
 }
 
 /** Déverrouille : Face ID → clé brute du coffre. */

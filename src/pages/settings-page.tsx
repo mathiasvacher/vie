@@ -3,17 +3,30 @@ import Icon from '../components/icon'
 import { useVault } from '../context/vault-context'
 import { AUTO_LOCK_MINUTES } from '../config'
 import { isDemo } from '../services/backend'
-import { biometricAvailable, biometricEnrolled, disableBiometric, enrollBiometric } from '../services/biometric'
+import {
+  bioError,
+  biometricAvailable,
+  biometricEnrolled,
+  confirmPasskey,
+  createPasskey,
+  disableBiometric,
+  savePasskey,
+  type PendingPasskey,
+} from '../services/biometric'
 import * as C from '../services/crypto'
 import { toast } from '../utils/toast'
+
+type Step = 'idle' | 'pass' | 'create' | 'confirm'
 
 export default function SettingsPage() {
   const { user, profile, lock, signOut } = useVault()
   const uid = user?.id ?? 'demo'
   const [supported, setSupported] = useState<boolean | null>(null)
   const [enrolled, setEnrolled] = useState(biometricEnrolled(uid))
-  const [asking, setAsking] = useState(false)
+  const [step, setStep] = useState<Step>('idle')
   const [pass, setPass] = useState('')
+  const [raw, setRaw] = useState<Uint8Array<ArrayBuffer> | null>(null)
+  const [pending, setPending] = useState<PendingPasskey | null>(null)
   const [busy, setBusy] = useState(false)
   const [err, setErr] = useState('')
 
@@ -21,24 +34,66 @@ export default function SettingsPage() {
     biometricAvailable().then(setSupported)
   }, [])
 
-  const enable = async (e: FormEvent) => {
+  const reset = () => {
+    setStep('idle')
+    setPass('')
+    setRaw(null)
+    setPending(null)
+    setErr('')
+  }
+
+  const done = async (p: PendingPasskey) => {
+    if (!raw) throw new Error('Phrase secrète manquante.')
+    await savePasskey(uid, p, raw)
+    setEnrolled(true)
+    reset()
+    toast('Face ID activé sur cet appareil')
+  }
+
+  // Étape 1 : vérifier la phrase secrète (calcul de quelques secondes, sans Face ID)
+  const checkPass = async (e: FormEvent) => {
     e.preventDefault()
     if (!profile) return
     setBusy(true)
     setErr('')
     try {
-      // On revérifie la phrase secrète avant de la confier à Face ID
-      const raw = await C.deriveKeyBits(pass, profile.salt, profile.iterations)
-      const k = await C.importRawKey(raw)
-      if (!(await C.verifyCheck(k, profile.check_iv, profile.check_data))) throw new Error('Phrase secrète incorrecte.')
-      await enrollBiometric(uid, raw)
-      setEnrolled(true)
-      setAsking(false)
+      const r = await C.deriveKeyBits(pass, profile.salt, profile.iterations)
+      if (!(await C.verifyCheck(await C.importRawKey(r), profile.check_iv, profile.check_data))) throw new Error('Phrase secrète incorrecte.')
+      setRaw(r)
       setPass('')
-      toast('Face ID activé sur cet appareil')
+      setStep('create')
     } catch (e2) {
-      const m = (e2 as Error).message
-      setErr(m.includes('NotAllowed') || m.includes('not allowed') ? 'Activation annulée.' : m)
+      setErr((e2 as Error).message)
+    }
+    setBusy(false)
+  }
+
+  // Étape 2 : appui → Face ID (création de la passkey)
+  const create = async () => {
+    setBusy(true)
+    setErr('')
+    try {
+      const p = await createPasskey()
+      if (p.prf) await done(p)
+      else {
+        setPending(p)
+        setStep('confirm')
+      }
+    } catch (e2) {
+      setErr(bioError(e2))
+    }
+    setBusy(false)
+  }
+
+  // Étape 3 (certains appareils) : appui → Face ID pour récupérer le secret
+  const confirm = async () => {
+    if (!pending) return
+    setBusy(true)
+    setErr('')
+    try {
+      await done(await confirmPasskey(pending))
+    } catch (e2) {
+      setErr(bioError(e2))
     }
     setBusy(false)
   }
@@ -59,9 +114,11 @@ export default function SettingsPage() {
         </div>
         <div className="tile pad stack">
           <p className="muted small">
-            Déverrouille le coffre avec la biométrie de cet appareil. La clé est protégée par une passkey stockée dans ton trousseau
-            et ne quitte jamais l'appareil. La phrase secrète reste toujours utilisable. À activer sur chaque appareil (iPhone, Mac).
+            Déverrouille le coffre avec la biométrie de cet appareil. La clé est protégée par une passkey de ton trousseau et ne quitte
+            jamais l'appareil. La phrase secrète reste toujours utilisable. À activer sur chaque appareil, et sur iPhone directement
+            dans l'appli installée sur l'écran d'accueil.
           </p>
+
           {supported === false ? (
             <p className="warn">Cet appareil ou ce navigateur ne propose pas Face ID / Touch ID pour les sites web.</p>
           ) : enrolled ? (
@@ -73,28 +130,49 @@ export default function SettingsPage() {
                 Désactiver
               </button>
             </div>
-          ) : asking ? (
-            <form className="stack" onSubmit={enable}>
+          ) : step === 'idle' ? (
+            <button className="btn btn-primary align-start" onClick={() => setStep('pass')} disabled={supported === null}>
+              <Icon name="faceid" />
+              <span>Activer Face ID / Touch ID</span>
+            </button>
+          ) : step === 'pass' ? (
+            <form className="stack" onSubmit={checkPass}>
               <label>
-                Confirme ta phrase secrète
+                Étape 1/2 — confirme ta phrase secrète
                 <input type="password" autoComplete="current-password" autoFocus value={pass} onChange={(e) => setPass(e.target.value)} />
               </label>
-              {err && <p className="error">{err}</p>}
               <div className="row">
                 <button className="btn btn-primary" disabled={busy || !pass}>
-                  {busy ? 'Activation…' : 'Activer Face ID'}
+                  {busy ? 'Vérification…' : 'Continuer'}
                 </button>
-                <button type="button" className="btn btn-ghost" onClick={() => setAsking(false)}>
+                <button type="button" className="btn btn-ghost" onClick={reset}>
                   Annuler
                 </button>
               </div>
             </form>
           ) : (
-            <button className="btn btn-primary align-start" onClick={() => setAsking(true)} disabled={supported === null}>
-              <Icon name="faceid" />
-              <span>Activer Face ID / Touch ID</span>
-            </button>
+            <div className="stack">
+              <p className="small">
+                <b>{step === 'create' ? 'Étape 2/2 — crée la passkey' : 'Dernière étape — confirme avec Face ID'}</b>
+                <br />
+                <span className="muted">
+                  {step === 'create'
+                    ? 'Appuie sur le bouton : Face ID ou Touch ID va te demander de créer une clé d’identification pour « Vie ».'
+                    : 'La passkey est créée. Appuie encore une fois pour finaliser.'}
+                </span>
+              </p>
+              <div className="row">
+                <button className="btn btn-primary" onClick={step === 'create' ? create : confirm} disabled={busy}>
+                  <Icon name="faceid" />
+                  <span>{busy ? 'En attente de Face ID…' : step === 'create' ? 'Créer avec Face ID' : 'Confirmer avec Face ID'}</span>
+                </button>
+                <button type="button" className="btn btn-ghost" onClick={reset}>
+                  Annuler
+                </button>
+              </div>
+            </div>
           )}
+          {err && <p className="error">{err}</p>}
         </div>
       </section>
 

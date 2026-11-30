@@ -1,5 +1,5 @@
 import { useState, type FormEvent, type ReactNode } from 'react'
-import { biometricEnrolled, unlockBiometric } from '../services/biometric'
+import { bioError, biometricEnrolled, unlockBiometric } from '../services/biometric'
 import { useVault } from '../context/vault-context'
 import { isDemo } from '../services/backend'
 
@@ -88,8 +88,7 @@ export function UnlockPage() {
     try {
       await unlockWithRawKey(await unlockBiometric(uid))
     } catch (e2) {
-      const m = (e2 as Error).message
-      setErr(/NotAllowed|not allowed|cancel/i.test(m) ? 'Face ID annulé : utilise ta phrase secrète.' : m)
+      setErr(bioError(e2) + ' Tu peux aussi utiliser ta phrase secrète.')
       setBusy(false)
     }
   }

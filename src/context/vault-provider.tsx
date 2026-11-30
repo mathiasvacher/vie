@@ -22,6 +22,23 @@ import { VaultContext, type ImportResult, type Phase, type SaveInput, type Vault
 
 const byUpdated = (a: { updated_at: string }, b: { updated_at: string }) => (b.updated_at || '').localeCompare(a.updated_at || '')
 
+/** Échoue avec un message clair si le serveur ne répond pas */
+function withTimeout<T>(p: Promise<T>, ms: number, what: string): Promise<T> {
+  return new Promise((resolve, reject) => {
+    const t = setTimeout(() => reject(new Error(`Le serveur ne répond pas (${what}). Vérifie ta connexion puis réessaie.`)), ms)
+    p.then(
+      (v) => {
+        clearTimeout(t)
+        resolve(v)
+      },
+      (e) => {
+        clearTimeout(t)
+        reject(e)
+      },
+    )
+  })
+}
+
 async function decryptAll<T>(k: CryptoKey, rows: EncryptedRow[]) {
   const out: (T & { id: string; created_at: string; updated_at: string })[] = []
   for (const r of rows) {
@@ -54,7 +71,7 @@ export function VaultProvider({ children }: { children: ReactNode }) {
 
   const afterLogin = useCallback(async (b: Backend) => {
     try {
-      setProfile(await b.getProfile())
+      setProfile(await withTimeout(b.getProfile(), 20_000, 'profil du coffre'))
       setPhase('unlock')
     } catch (e) {
       console.error(e)
@@ -68,7 +85,7 @@ export function VaultProvider({ children }: { children: ReactNode }) {
       try {
         const b = await createBackend()
         setBackend(b)
-        const u = await b.getUser()
+        const u = await withTimeout(b.getUser(), 20_000, 'session')
         setUser(u)
         if (u) await afterLogin(b)
         else setPhase('login')
@@ -121,11 +138,11 @@ export function VaultProvider({ children }: { children: ReactNode }) {
     }
 
     const loadAll = async (b: Backend, k: CryptoKey) => {
-      const out = await decryptAll<EntryPayload>(k, await b.listRows('entries'))
+      const out = await decryptAll<EntryPayload>(k, await withTimeout(b.listRows('entries'), 20_000, 'chargement des fiches'))
       // Tables ajoutées après coup : l'appli fonctionne même si une migration n'a pas été lancée
       const optional = async (table: Table, setOk: (v: boolean) => void) => {
         try {
-          const rows = await b.listRows(table)
+          const rows = await withTimeout(b.listRows(table), 20_000, table)
           setOk(true)
           return rows
         } catch (e) {
@@ -206,7 +223,7 @@ export function VaultProvider({ children }: { children: ReactNode }) {
           k = await C.deriveKey(passphrase, salt, C.ITERATIONS)
           const chk = await C.makeCheck(k)
           const p: VaultProfile = { salt, iterations: C.ITERATIONS, check_iv: chk.iv, check_data: chk.data }
-          await b.createProfile(p)
+          await withTimeout(b.createProfile(p), 20_000, 'création du coffre')
           setProfile(p)
         } else {
           k = await C.deriveKey(passphrase, profile.salt, profile.iterations)
