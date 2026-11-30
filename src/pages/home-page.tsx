@@ -4,6 +4,7 @@ import { EntryList } from '../components/entry-card'
 import { useVault } from '../context/vault-context'
 import { plural } from '../utils/format'
 import { upcoming } from '../utils/deadlines'
+import SubsTile from '../components/subscriptions/subs-tile'
 
 export default function HomePage() {
   const { entries } = useVault()
@@ -12,6 +13,8 @@ export default function HomePage() {
     <>
       <h1 className="page-title">Bonjour</h1>
       <p className="muted page-sub">{plural(entries.length, 'fiche')} dans ton coffre.</p>
+
+      <SubsTile />
 
       <section className="section">
         <div className="section-head">

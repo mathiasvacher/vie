@@ -65,3 +65,26 @@ export interface VaultUser {
   id: string
   email?: string
 }
+
+export type SubCategory =
+  | 'Énergie' | 'Internet & mobile' | 'Cloud & tech' | 'Assurance' | 'Transport' | 'Streaming' | 'Santé' | 'Autre'
+
+/** Abonnement / prélèvement récurrent : chiffré comme les fiches */
+export interface SubscriptionPayload {
+  name: string
+  amount: number
+  /** jour du mois du prélèvement (1–31) */
+  day: number
+  /** fréquence en mois : 1, 2, 3, 6, 12 */
+  every: number
+  category: SubCategory
+  /** « AAAA-MM » d'un mois de prélèvement, pour les fréquences > 1 mois */
+  anchor: string | null
+  notes?: string
+}
+
+export interface Subscription extends SubscriptionPayload {
+  id: string
+  created_at: string
+  updated_at: string
+}

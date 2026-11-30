@@ -26,6 +26,10 @@ export default function SideBar({ active, theme, toggleTheme }: { active: string
           <Icon name="clock" />
           <span>Échéances</span>
         </a>
+        <a className={cls('abonnements')} href="#/abonnements">
+          <Icon name="abonnements" />
+          <span>Abonnements</span>
+        </a>
         <div className="eyebrow nav-label">Rubriques</div>
         {CATEGORIES.map((c) => (
           <a key={c.id} className={cls('c:' + c.id)} href={`#/c/${c.id}`} style={{ '--cat': c.color } as React.CSSProperties}>

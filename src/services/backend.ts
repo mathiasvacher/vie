@@ -6,6 +6,9 @@ import type { SupabaseClient } from '@supabase/supabase-js'
 import { SUPABASE_KEY, SUPABASE_URL } from '../config'
 import type { EncryptedRow, VaultProfile, VaultUser } from '../types'
 
+/** Tables au contenu chiffré (même structure : id, iv, data, dates) */
+export type Table = 'entries' | 'subscriptions'
+
 export const isDemo = !SUPABASE_URL || !SUPABASE_KEY
 
 export interface Backend {
@@ -14,9 +17,9 @@ export interface Backend {
   signOut(): Promise<void>
   getProfile(): Promise<VaultProfile | null>
   createProfile(p: VaultProfile): Promise<void>
-  listEntries(): Promise<EncryptedRow[]>
-  saveEntry(row: { id: string; iv: string; data: string }): Promise<EncryptedRow>
-  deleteEntry(id: string): Promise<void>
+  listRows(table: Table): Promise<EncryptedRow[]>
+  saveRow(table: Table, row: { id: string; iv: string; data: string }): Promise<EncryptedRow>
+  deleteRow(table: Table, id: string): Promise<void>
   filePath(fileId: string): string
   uploadFile(path: string, bytes: Uint8Array<ArrayBuffer>): Promise<void>
   downloadFile(path: string): Promise<ArrayBuffer | Uint8Array>
@@ -71,15 +74,15 @@ class SupabaseBackend implements Backend {
     if (error) throw error
   }
 
-  async listEntries() {
-    const { data, error } = await this.sb.from('entries').select(ENTRY_COLS)
+  async listRows(table: Table) {
+    const { data, error } = await this.sb.from(table).select(ENTRY_COLS)
     if (error) throw error
     return data as EncryptedRow[]
   }
 
-  async saveEntry(row: { id: string; iv: string; data: string }) {
+  async saveRow(table: Table, row: { id: string; iv: string; data: string }) {
     const { data, error } = await this.sb
-      .from('entries')
+      .from(table)
       .upsert({ ...row, updated_at: new Date().toISOString() })
       .select(ENTRY_COLS)
       .single()
@@ -87,8 +90,8 @@ class SupabaseBackend implements Backend {
     return data as EncryptedRow
   }
 
-  async deleteEntry(id: string) {
-    const { error } = await this.sb.from('entries').delete().eq('id', id)
+  async deleteRow(table: Table, id: string) {
+    const { error } = await this.sb.from(table).delete().eq('id', id)
     if (error) throw error
   }
 
@@ -119,6 +122,7 @@ class SupabaseBackend implements Backend {
 interface DemoState {
   profile: VaultProfile | null
   entries: EncryptedRow[]
+  subscriptions: EncryptedRow[]
 }
 
 class DemoBackend implements Backend {
@@ -126,7 +130,7 @@ class DemoBackend implements Backend {
   private user: VaultUser = { id: 'demo', email: 'mode démo' }
 
   private load(): DemoState {
-    return JSON.parse(localStorage.getItem(this.k) || '{"profile":null,"entries":[]}')
+    return { profile: null, entries: [], subscriptions: [], ...JSON.parse(localStorage.getItem(this.k) || '{}') }
   }
   private save(s: DemoState) {
     localStorage.setItem(this.k, JSON.stringify(s))
@@ -147,22 +151,23 @@ class DemoBackend implements Backend {
     s.profile = p
     this.save(s)
   }
-  async listEntries() {
-    return this.load().entries
+  async listRows(table: Table) {
+    return this.load()[table]
   }
-  async saveEntry(row: { id: string; iv: string; data: string }) {
+  async saveRow(table: Table, row: { id: string; iv: string; data: string }) {
     const s = this.load()
     const now = new Date().toISOString()
-    const i = s.entries.findIndex((e) => e.id === row.id)
-    const r: EncryptedRow = { ...(i >= 0 ? s.entries[i] : { created_at: now }), ...row, updated_at: now }
-    if (i >= 0) s.entries[i] = r
-    else s.entries.push(r)
+    const rows = s[table]
+    const i = rows.findIndex((e) => e.id === row.id)
+    const r: EncryptedRow = { ...(i >= 0 ? rows[i] : { created_at: now }), ...row, updated_at: now }
+    if (i >= 0) rows[i] = r
+    else rows.push(r)
     this.save(s)
     return r
   }
-  async deleteEntry(id: string) {
+  async deleteRow(table: Table, id: string) {
     const s = this.load()
-    s.entries = s.entries.filter((e) => e.id !== id)
+    s[table] = s[table].filter((e) => e.id !== id)
     this.save(s)
   }
   filePath(fileId: string) {

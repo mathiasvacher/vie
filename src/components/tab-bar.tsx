@@ -1,8 +1,6 @@
-import { useVault } from '../context/vault-context'
 import Icon from './icon'
 
 export default function TabBar({ active }: { active: string }) {
-  const { lock } = useVault()
   const on = (k: string) => (k === active || (k === 'rubriques' && active.startsWith('c:')) ? 'active' : '')
   return (
     <nav className="tabbar">
@@ -21,10 +19,10 @@ export default function TabBar({ active }: { active: string }) {
         <Icon name="clock" />
         <span>Échéances</span>
       </a>
-      <button onClick={lock}>
-        <Icon name="lock" />
-        <span>Verrouiller</span>
-      </button>
+      <a href="#/abonnements" className={on('abonnements')}>
+        <Icon name="abonnements" />
+        <span>Abonnements</span>
+      </a>
     </nav>
   )
 }

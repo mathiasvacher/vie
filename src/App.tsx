@@ -17,8 +17,10 @@ import EntryPage from './pages/entry-page'
 import { ErrorPage, LoadingPage, LoginPage, UnlockPage } from './pages/gate-page'
 import HomePage from './pages/home-page'
 import SearchPage from './pages/search-page'
+import SubscriptionsPage from './pages/subscriptions-page'
 
 function Main({ theme, toggle }: { theme: Theme; toggle: () => void }) {
+  const { lock } = useVault()
   const parts = useHashRoute()
   const [query, setQuery] = useState('')
   const [section, arg] = parts
@@ -37,6 +39,9 @@ function Main({ theme, toggle }: { theme: Theme; toggle: () => void }) {
   } else if (section === 'echeances') {
     page = <DeadlinesPage />
     active = 'echeances'
+  } else if (section === 'abonnements') {
+    page = <SubscriptionsPage />
+    active = 'abonnements'
   } else if (section === 'c' && isCategory(arg)) {
     page = <CategoryPage key={arg} cat={arg} />
     active = 'c:' + arg
@@ -65,6 +70,12 @@ function Main({ theme, toggle }: { theme: Theme; toggle: () => void }) {
             <Icon name="plus" />
             <span>Nouvelle fiche</span>
           </a>
+          <button className="btn icon-btn only-mobile" onClick={toggle} aria-label={theme === 'dark' ? 'Thème clair' : 'Thème sombre'}>
+            <Icon name={theme === 'dark' ? 'sun' : 'moon'} />
+          </button>
+          <button className="btn icon-btn only-mobile" onClick={lock} aria-label="Verrouiller">
+            <Icon name="lock" />
+          </button>
         </header>
         <div className="view">{page}</div>
       </main>

@@ -2,10 +2,23 @@ import { useCallback, useEffect, useMemo, useRef, useState, type ReactNode } fro
 import { AUTO_LOCK_MINUTES } from '../config'
 import { createBackend, type Backend } from '../services/backend'
 import * as C from '../services/crypto'
-import type { Entry, EntryPayload, StoredFile, VaultProfile, VaultUser } from '../types'
+import type { EncryptedRow, Entry, EntryPayload, StoredFile, Subscription, SubscriptionPayload, VaultProfile, VaultUser } from '../types'
 import { VaultContext, type Phase, type SaveInput, type Vault } from './vault-context'
 
-const byUpdated = (a: Entry, b: Entry) => (b.updated_at || '').localeCompare(a.updated_at || '')
+const byUpdated = (a: { updated_at: string }, b: { updated_at: string }) => (b.updated_at || '').localeCompare(a.updated_at || '')
+
+async function decryptAll<T>(k: CryptoKey, rows: EncryptedRow[]) {
+  const out: (T & { id: string; created_at: string; updated_at: string })[] = []
+  for (const r of rows) {
+    try {
+      const d = await C.decryptJSON<T>(k, r)
+      out.push({ ...d, id: r.id, created_at: r.created_at, updated_at: r.updated_at })
+    } catch {
+      console.warn('Ligne illisible', r.id)
+    }
+  }
+  return out
+}
 
 export function VaultProvider({ children }: { children: ReactNode }) {
   const [phase, setPhase] = useState<Phase>('loading')
@@ -14,6 +27,8 @@ export function VaultProvider({ children }: { children: ReactNode }) {
   const [user, setUser] = useState<VaultUser | null>(null)
   const [profile, setProfile] = useState<VaultProfile | null>(null)
   const [entries, setEntries] = useState<Entry[]>([])
+  const [subs, setSubs] = useState<Subscription[]>([])
+  const [subsAvailable, setSubsAvailable] = useState(true)
   const keyRef = useRef<CryptoKey | null>(null)
 
   const afterLogin = useCallback(async (b: Backend) => {
@@ -47,6 +62,7 @@ export function VaultProvider({ children }: { children: ReactNode }) {
   const lock = useCallback(() => {
     keyRef.current = null
     setEntries([])
+    setSubs([])
     setPhase('unlock')
   }, [])
 
@@ -87,6 +103,8 @@ export function VaultProvider({ children }: { children: ReactNode }) {
       user,
       profile,
       entries,
+      subs,
+      subsAvailable,
 
       async signIn(email, password) {
         const b = need()
@@ -97,6 +115,7 @@ export function VaultProvider({ children }: { children: ReactNode }) {
       async signOut() {
         keyRef.current = null
         setEntries([])
+        setSubs([])
         await need().signOut()
         setUser(null)
         setProfile(null)
@@ -117,18 +136,19 @@ export function VaultProvider({ children }: { children: ReactNode }) {
           k = await C.deriveKey(passphrase, profile.salt, profile.iterations)
           if (!(await C.verifyCheck(k, profile.check_iv, profile.check_data))) throw new Error('Phrase secrète incorrecte.')
         }
-        const rows = await b.listEntries()
-        const out: Entry[] = []
-        for (const r of rows) {
-          try {
-            const d = await C.decryptJSON<EntryPayload>(k, r)
-            out.push({ ...d, id: r.id, created_at: r.created_at, updated_at: r.updated_at })
-          } catch {
-            console.warn('Fiche illisible', r.id)
-          }
+        const out = await decryptAll<EntryPayload>(k, await b.listRows('entries'))
+        let subRows: EncryptedRow[] = []
+        try {
+          subRows = await b.listRows('subscriptions')
+          setSubsAvailable(true)
+        } catch (e) {
+          // Table pas encore créée (supabase/migrations/002_abonnements.sql)
+          console.warn('Abonnements indisponibles', e)
+          setSubsAvailable(false)
         }
         keyRef.current = k
         setEntries(out.sort(byUpdated))
+        setSubs((await decryptAll<SubscriptionPayload>(k, subRows)).sort(byUpdated))
         setPhase('ready')
       },
 
@@ -150,7 +170,7 @@ export function VaultProvider({ children }: { children: ReactNode }) {
           }
           onProgress?.('Enregistrement…')
           const full: EntryPayload = { ...payload, files: [...kept, ...uploaded] }
-          const row = await b.saveEntry({ id, ...(await C.encryptJSON(k, full)) })
+          const row = await b.saveRow('entries', { id, ...(await C.encryptJSON(k, full)) })
 
           // Fichiers chiffrés retirés de la fiche → suppression du stockage
           const removed = (existing?.files ?? [])
@@ -169,7 +189,7 @@ export function VaultProvider({ children }: { children: ReactNode }) {
 
       async deleteEntry(entry) {
         const b = need()
-        await b.deleteEntry(entry.id)
+        await b.deleteRow('entries', entry.id)
         const paths = entry.files.filter((f): f is StoredFile => f.kind === 'file').map((f) => f.path)
         b.deleteFiles(paths).catch(console.warn)
         setEntries((prev) => prev.filter((x) => x.id !== entry.id))
@@ -180,8 +200,21 @@ export function VaultProvider({ children }: { children: ReactNode }) {
         const plain = await C.decryptBytes(key(), raw)
         return new Blob([plain], { type: file.type || 'application/octet-stream' })
       },
+
+      async saveSub(payload, existing) {
+        const id = existing?.id ?? crypto.randomUUID()
+        const row = await need().saveRow('subscriptions', { id, ...(await C.encryptJSON(key(), payload)) })
+        const sub: Subscription = { ...payload, id: row.id, created_at: row.created_at, updated_at: row.updated_at }
+        setSubs((prev) => [sub, ...prev.filter((x) => x.id !== row.id)])
+        return sub
+      },
+
+      async deleteSub(sub) {
+        await need().deleteRow('subscriptions', sub.id)
+        setSubs((prev) => prev.filter((x) => x.id !== sub.id))
+      },
     }
-  }, [phase, error, backend, user, profile, entries, afterLogin, lock])
+  }, [phase, error, backend, user, profile, entries, subs, subsAvailable, afterLogin, lock])
 
   return <VaultContext.Provider value={vault}>{children}</VaultContext.Provider>
 }

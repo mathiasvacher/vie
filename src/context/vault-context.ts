@@ -1,6 +1,6 @@
 import { createContext, useContext } from 'react'
 import type { Backend } from '../services/backend'
-import type { Attachment, Entry, EntryPayload, StoredFile, VaultProfile, VaultUser } from '../types'
+import type { Attachment, Entry, EntryPayload, StoredFile, Subscription, SubscriptionPayload, VaultProfile, VaultUser } from '../types'
 
 export type Phase = 'loading' | 'error' | 'login' | 'unlock' | 'ready'
 
@@ -19,6 +19,9 @@ export interface Vault {
   user: VaultUser | null
   profile: VaultProfile | null
   entries: Entry[]
+  subs: Subscription[]
+  /** false si la table des abonnements n'existe pas encore côté serveur */
+  subsAvailable: boolean
   signIn(email: string, password: string): Promise<void>
   signOut(): Promise<void>
   unlock(passphrase: string): Promise<void>
@@ -26,6 +29,8 @@ export interface Vault {
   saveEntry(input: SaveInput): Promise<Entry>
   deleteEntry(entry: Entry): Promise<void>
   readFile(file: StoredFile): Promise<Blob>
+  saveSub(payload: SubscriptionPayload, existing: Subscription | null): Promise<Subscription>
+  deleteSub(sub: Subscription): Promise<void>
 }
 
 export const VaultContext = createContext<Vault | null>(null)
