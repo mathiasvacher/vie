@@ -1,0 +1,92 @@
+import { useState } from 'react'
+import Icon from '../components/icon'
+import { useVault, type ImportFile, type ImportResult } from '../context/vault-context'
+import { toast } from '../utils/toast'
+
+export default function ImportPage() {
+  const { importData, birthdaysAvailable, subsAvailable } = useVault()
+  const [data, setData] = useState<ImportFile | null>(null)
+  const [fileName, setFileName] = useState('')
+  const [err, setErr] = useState('')
+  const [busy, setBusy] = useState<string | null>(null)
+  const [result, setResult] = useState<ImportResult | null>(null)
+
+  const pick = async (f: File | undefined) => {
+    setErr('')
+    setResult(null)
+    if (!f) return
+    try {
+      const json = JSON.parse(await f.text()) as ImportFile
+      if (json.version !== 1) throw new Error('Format de fichier inconnu.')
+      setData(json)
+      setFileName(f.name)
+    } catch (e) {
+      setData(null)
+      setErr('Fichier illisible : ' + (e as Error).message)
+    }
+  }
+
+  const run = async () => {
+    if (!data) return
+    setBusy('Import…')
+    try {
+      const r = await importData(data, setBusy)
+      setResult(r)
+      setData(null)
+      toast('Import terminé')
+    } catch (e) {
+      setErr("L'import s'est interrompu : " + (e as Error).message + ". Relance-le : les éléments déjà importés ne seront pas dupliqués.")
+    }
+    setBusy(null)
+  }
+
+  return (
+    <>
+      <h1 className="page-title">Importer</h1>
+      <p className="muted page-sub">
+        Ajoute d'un coup des fiches, anniversaires et abonnements depuis un fichier préparé sur ton Mac. Tout est chiffré sur cet
+        appareil pendant l'import. Les éléments déjà présents sont ignorés.
+      </p>
+
+      <div className="tile pad stack section">
+        <label className="btn file-pick">
+          <Icon name="upload" />
+          <span>{fileName || 'Choisir le fichier .json'}</span>
+          <input type="file" accept="application/json,.json" hidden onChange={(e) => pick(e.target.files?.[0])} />
+        </label>
+
+        {data && (
+          <>
+            <ul className="import-summary">
+              <li>
+                <b>{data.entries?.length ?? 0}</b> fiches
+              </li>
+              <li>
+                <b>{data.birthdays?.length ?? 0}</b> anniversaires{!birthdaysAvailable && ' (table non créée : ignorés)'}
+              </li>
+              <li>
+                <b>{data.subscriptions?.length ?? 0}</b> abonnements{!subsAvailable && ' (table non créée : ignorés)'}
+              </li>
+            </ul>
+            <button className="btn btn-primary align-start" onClick={run} disabled={!!busy}>
+              {busy ?? 'Importer et chiffrer'}
+            </button>
+          </>
+        )}
+
+        {result && (
+          <p>
+            ✅ {result.entries.added} fiches, {result.birthdays.added} anniversaires et {result.subscriptions.added} abonnements ajoutés
+            {result.entries.skipped + result.birthdays.skipped + result.subscriptions.skipped > 0 &&
+              ` (${result.entries.skipped + result.birthdays.skipped + result.subscriptions.skipped} déjà présents ou ignorés)`}
+            .
+          </p>
+        )}
+        {err && <p className="error">{err}</p>}
+      </div>
+      <p className="muted small section">
+        Une fois l'import terminé, supprime le fichier .json de ton Mac : il contient tes informations en clair.
+      </p>
+    </>
+  )
+}

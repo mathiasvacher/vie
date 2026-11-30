@@ -1,9 +1,20 @@
 import { useCallback, useEffect, useMemo, useRef, useState, type ReactNode } from 'react'
 import { AUTO_LOCK_MINUTES } from '../config'
-import { createBackend, type Backend } from '../services/backend'
+import { createBackend, type Backend, type Table } from '../services/backend'
 import * as C from '../services/crypto'
-import type { EncryptedRow, Entry, EntryPayload, StoredFile, Subscription, SubscriptionPayload, VaultProfile, VaultUser } from '../types'
-import { VaultContext, type Phase, type SaveInput, type Vault } from './vault-context'
+import type {
+  Birthday,
+  BirthdayPayload,
+  EncryptedRow,
+  Entry,
+  EntryPayload,
+  StoredFile,
+  Subscription,
+  SubscriptionPayload,
+  VaultProfile,
+  VaultUser,
+} from '../types'
+import { VaultContext, type ImportResult, type Phase, type SaveInput, type Vault } from './vault-context'
 
 const byUpdated = (a: { updated_at: string }, b: { updated_at: string }) => (b.updated_at || '').localeCompare(a.updated_at || '')
 
@@ -29,6 +40,8 @@ export function VaultProvider({ children }: { children: ReactNode }) {
   const [entries, setEntries] = useState<Entry[]>([])
   const [subs, setSubs] = useState<Subscription[]>([])
   const [subsAvailable, setSubsAvailable] = useState(true)
+  const [birthdays, setBirthdays] = useState<Birthday[]>([])
+  const [birthdaysAvailable, setBirthdaysAvailable] = useState(true)
   const keyRef = useRef<CryptoKey | null>(null)
 
   const afterLogin = useCallback(async (b: Backend) => {
@@ -63,6 +76,7 @@ export function VaultProvider({ children }: { children: ReactNode }) {
     keyRef.current = null
     setEntries([])
     setSubs([])
+    setBirthdays([])
     setPhase('unlock')
   }, [])
 
@@ -105,6 +119,8 @@ export function VaultProvider({ children }: { children: ReactNode }) {
       entries,
       subs,
       subsAvailable,
+      birthdays,
+      birthdaysAvailable,
 
       async signIn(email, password) {
         const b = need()
@@ -116,6 +132,7 @@ export function VaultProvider({ children }: { children: ReactNode }) {
         keyRef.current = null
         setEntries([])
         setSubs([])
+        setBirthdays([])
         await need().signOut()
         setUser(null)
         setProfile(null)
@@ -137,18 +154,24 @@ export function VaultProvider({ children }: { children: ReactNode }) {
           if (!(await C.verifyCheck(k, profile.check_iv, profile.check_data))) throw new Error('Phrase secrète incorrecte.')
         }
         const out = await decryptAll<EntryPayload>(k, await b.listRows('entries'))
-        let subRows: EncryptedRow[] = []
-        try {
-          subRows = await b.listRows('subscriptions')
-          setSubsAvailable(true)
-        } catch (e) {
-          // Table pas encore créée (supabase/migrations/002_abonnements.sql)
-          console.warn('Abonnements indisponibles', e)
-          setSubsAvailable(false)
+        // Tables ajoutées après coup : l'appli fonctionne même si la migration n'a pas été lancée
+        const optional = async (table: Table, setOk: (v: boolean) => void) => {
+          try {
+            const rows = await b.listRows(table)
+            setOk(true)
+            return rows
+          } catch (e) {
+            console.warn(`Table ${table} indisponible`, e)
+            setOk(false)
+            return [] as EncryptedRow[]
+          }
         }
+        const subRows = await optional('subscriptions', setSubsAvailable)
+        const bdayRows = await optional('birthdays', setBirthdaysAvailable)
         keyRef.current = k
         setEntries(out.sort(byUpdated))
         setSubs((await decryptAll<SubscriptionPayload>(k, subRows)).sort(byUpdated))
+        setBirthdays(await decryptAll<BirthdayPayload>(k, bdayRows))
         setPhase('ready')
       },
 
@@ -213,8 +236,93 @@ export function VaultProvider({ children }: { children: ReactNode }) {
         await need().deleteRow('subscriptions', sub.id)
         setSubs((prev) => prev.filter((x) => x.id !== sub.id))
       },
+
+      async saveBirthday(payload, existing) {
+        const id = existing?.id ?? crypto.randomUUID()
+        const row = await need().saveRow('birthdays', { id, ...(await C.encryptJSON(key(), payload)) })
+        const b: Birthday = { ...payload, id: row.id, created_at: row.created_at, updated_at: row.updated_at }
+        setBirthdays((prev) => [b, ...prev.filter((x) => x.id !== row.id)])
+        return b
+      },
+
+      async deleteBirthday(bd) {
+        await need().deleteRow('birthdays', bd.id)
+        setBirthdays((prev) => prev.filter((x) => x.id !== bd.id))
+      },
+
+      async importData(data, onProgress) {
+        const b = need()
+        const k = key()
+        const res: ImportResult = {
+          entries: { added: 0, skipped: 0 },
+          birthdays: { added: 0, skipped: 0 },
+          subscriptions: { added: 0, skipped: 0 },
+        }
+        const norm = (v: string) => v.trim().toLowerCase()
+
+        // Fiches : doublon si même importKey, ou même titre dans la même rubrique
+        const entryKeys = new Set(entries.flatMap((e) => [e.importKey, `${e.category}|${norm(e.title)}`].filter(Boolean) as string[]))
+        const newEntries: Entry[] = []
+        const list = data.entries ?? []
+        for (let i = 0; i < list.length; i++) {
+          const p = list[i]
+          onProgress?.(`Fiches ${i + 1}/${list.length}…`)
+          const keyA = p.importKey
+          const keyB = `${p.category}|${norm(p.title)}`
+          if ((keyA && entryKeys.has(keyA)) || entryKeys.has(keyB)) {
+            res.entries.skipped++
+            continue
+          }
+          const payload: EntryPayload = { date: '', expires: '', tags: [], fields: [], notes: '', files: [], ...p }
+          const row = await b.saveRow('entries', { id: crypto.randomUUID(), ...(await C.encryptJSON(k, payload)) })
+          newEntries.push({ ...payload, id: row.id, created_at: row.created_at, updated_at: row.updated_at })
+          if (keyA) entryKeys.add(keyA)
+          entryKeys.add(keyB)
+          res.entries.added++
+        }
+
+        // Anniversaires : doublon si même nom et même date
+        const newBdays: Birthday[] = []
+        if (birthdaysAvailable) {
+          const bKeys = new Set(birthdays.map((x) => `${norm(x.name)}|${x.day}|${x.month}`))
+          for (const p of data.birthdays ?? []) {
+            onProgress?.('Anniversaires…')
+            const kb = `${norm(p.name)}|${p.day}|${p.month}`
+            if (bKeys.has(kb)) {
+              res.birthdays.skipped++
+              continue
+            }
+            const row = await b.saveRow('birthdays', { id: crypto.randomUUID(), ...(await C.encryptJSON(k, p)) })
+            newBdays.push({ ...p, id: row.id, created_at: row.created_at, updated_at: row.updated_at })
+            bKeys.add(kb)
+            res.birthdays.added++
+          }
+        } else res.birthdays.skipped = data.birthdays?.length ?? 0
+
+        // Abonnements : doublon si même nom
+        const newSubs: Subscription[] = []
+        if (subsAvailable) {
+          const sKeys = new Set(subs.map((x) => norm(x.name)))
+          for (const p of data.subscriptions ?? []) {
+            onProgress?.('Abonnements…')
+            if (sKeys.has(norm(p.name))) {
+              res.subscriptions.skipped++
+              continue
+            }
+            const row = await b.saveRow('subscriptions', { id: crypto.randomUUID(), ...(await C.encryptJSON(k, p)) })
+            newSubs.push({ ...p, id: row.id, created_at: row.created_at, updated_at: row.updated_at })
+            sKeys.add(norm(p.name))
+            res.subscriptions.added++
+          }
+        } else res.subscriptions.skipped = data.subscriptions?.length ?? 0
+
+        setEntries((prev) => [...newEntries, ...prev].sort(byUpdated))
+        setBirthdays((prev) => [...newBdays, ...prev])
+        setSubs((prev) => [...newSubs, ...prev])
+        return res
+      },
     }
-  }, [phase, error, backend, user, profile, entries, subs, subsAvailable, afterLogin, lock])
+  }, [phase, error, backend, user, profile, entries, subs, subsAvailable, birthdays, birthdaysAvailable, afterLogin, lock])
 
   return <VaultContext.Provider value={vault}>{children}</VaultContext.Provider>
 }

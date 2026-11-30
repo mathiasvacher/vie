@@ -120,3 +120,27 @@
 .grab { width: 40px; height: 5px; border-radius: 3px; background: var(--line-color); margin: 0 auto; }
 @keyframes sheet-up { from { transform: translateY(30px); opacity: .6; } }
 @media (prefers-reduced-motion: reduce) { .sheet { animation: none; } }
+
+/* ---------- À venir / anniversaires / import ---------- */
+.agenda-row { display: flex; align-items: center; gap: 12px; padding: 12px 14px; }
+.seg.section { display: inline-flex; flex-wrap: wrap; }
+
+.bday-soon { display: grid; grid-template-columns: repeat(auto-fill, minmax(170px, 1fr)); gap: 10px; }
+.bday-card {
+  display: flex; flex-direction: column; align-items: flex-start; gap: 4px; padding: 14px; text-align: left;
+  font: inherit; color: inherit; cursor: pointer;
+  .due { margin-top: 6px; }
+}
+.bday-avatar {
+  width: 40px; height: 40px; border-radius: 50%; display: grid; place-items: center; margin-bottom: 4px;
+  background: color-mix(in srgb, #D9467A 16%, transparent); color: #D9467A; font-weight: 700;
+}
+.bday-list { padding: 0 14px; }
+.bday-day { width: 42px; height: 42px; border-radius: 12px; display: grid; place-items: center; flex: none;
+  background: var(--background-color-soft); font-weight: 700; font-variant-numeric: tabular-nums; }
+
+.quick-links { display: grid; grid-template-columns: repeat(3, 1fr); gap: 10px; }
+.quick-link { display: flex; flex-direction: column; align-items: flex-start; gap: 8px; padding: 14px; font-weight: 600; font-size: 14px;
+  svg { color: var(--accent); }
+}
+.import-summary { margin: 0; padding-left: 18px; display: flex; flex-direction: column; gap: 4px; }

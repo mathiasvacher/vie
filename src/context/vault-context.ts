@@ -1,6 +1,17 @@
 import { createContext, useContext } from 'react'
 import type { Backend } from '../services/backend'
-import type { Attachment, Entry, EntryPayload, StoredFile, Subscription, SubscriptionPayload, VaultProfile, VaultUser } from '../types'
+import type {
+  Attachment,
+  Birthday,
+  BirthdayPayload,
+  Entry,
+  EntryPayload,
+  StoredFile,
+  Subscription,
+  SubscriptionPayload,
+  VaultProfile,
+  VaultUser,
+} from '../types'
 
 export type Phase = 'loading' | 'error' | 'login' | 'unlock' | 'ready'
 
@@ -22,6 +33,9 @@ export interface Vault {
   subs: Subscription[]
   /** false si la table des abonnements n'existe pas encore côté serveur */
   subsAvailable: boolean
+  birthdays: Birthday[]
+  /** false si la table des anniversaires n'existe pas encore côté serveur */
+  birthdaysAvailable: boolean
   signIn(email: string, password: string): Promise<void>
   signOut(): Promise<void>
   unlock(passphrase: string): Promise<void>
@@ -31,6 +45,23 @@ export interface Vault {
   readFile(file: StoredFile): Promise<Blob>
   saveSub(payload: SubscriptionPayload, existing: Subscription | null): Promise<Subscription>
   deleteSub(sub: Subscription): Promise<void>
+  saveBirthday(payload: BirthdayPayload, existing: Birthday | null): Promise<Birthday>
+  deleteBirthday(b: Birthday): Promise<void>
+  importData(data: ImportFile, onProgress?: (msg: string) => void): Promise<ImportResult>
+}
+
+/** Fichier d'import (préparé hors de l'appli, chiffré au moment de l'import) */
+export interface ImportFile {
+  version: 1
+  entries?: (Partial<EntryPayload> & Pick<EntryPayload, 'title' | 'category'>)[]
+  birthdays?: BirthdayPayload[]
+  subscriptions?: SubscriptionPayload[]
+}
+
+export interface ImportResult {
+  entries: { added: number; skipped: number }
+  birthdays: { added: number; skipped: number }
+  subscriptions: { added: number; skipped: number }
 }
 
 export const VaultContext = createContext<Vault | null>(null)

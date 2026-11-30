@@ -25,3 +25,6 @@ dist-ssr
 
 # Claude Code
 .claude/
+
+# Fichiers d'import (données personnelles en clair)
+import/

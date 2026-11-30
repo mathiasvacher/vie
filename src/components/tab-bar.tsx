@@ -15,9 +15,9 @@ export default function TabBar({ active }: { active: string }) {
       <a href="#/nouveau" className="tab-add" aria-label="Nouvelle fiche">
         <Icon name="plus" size={24} />
       </a>
-      <a href="#/echeances" className={on('echeances')}>
-        <Icon name="clock" />
-        <span>Échéances</span>
+      <a href="#/a-venir" className={on('a-venir')}>
+        <Icon name="calendar" />
+        <span>À venir</span>
       </a>
       <a href="#/abonnements" className={on('abonnements')}>
         <Icon name="abonnements" />

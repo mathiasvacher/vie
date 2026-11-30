@@ -7,7 +7,7 @@ import { SUPABASE_KEY, SUPABASE_URL } from '../config'
 import type { EncryptedRow, VaultProfile, VaultUser } from '../types'
 
 /** Tables au contenu chiffré (même structure : id, iv, data, dates) */
-export type Table = 'entries' | 'subscriptions'
+export type Table = 'entries' | 'subscriptions' | 'birthdays'
 
 export const isDemo = !SUPABASE_URL || !SUPABASE_KEY
 
@@ -123,6 +123,7 @@ interface DemoState {
   profile: VaultProfile | null
   entries: EncryptedRow[]
   subscriptions: EncryptedRow[]
+  birthdays: EncryptedRow[]
 }
 
 class DemoBackend implements Backend {
@@ -130,7 +131,7 @@ class DemoBackend implements Backend {
   private user: VaultUser = { id: 'demo', email: 'mode démo' }
 
   private load(): DemoState {
-    return { profile: null, entries: [], subscriptions: [], ...JSON.parse(localStorage.getItem(this.k) || '{}') }
+    return { profile: null, entries: [], subscriptions: [], birthdays: [], ...JSON.parse(localStorage.getItem(this.k) || '{}') }
   }
   private save(s: DemoState) {
     localStorage.setItem(this.k, JSON.stringify(s))

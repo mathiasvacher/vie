@@ -18,6 +18,9 @@ import { ErrorPage, LoadingPage, LoginPage, UnlockPage } from './pages/gate-page
 import HomePage from './pages/home-page'
 import SearchPage from './pages/search-page'
 import SubscriptionsPage from './pages/subscriptions-page'
+import AgendaPage from './pages/agenda-page'
+import BirthdaysPage from './pages/birthdays-page'
+import ImportPage from './pages/import-page'
 
 function Main({ theme, toggle }: { theme: Theme; toggle: () => void }) {
   const { lock } = useVault()
@@ -39,6 +42,15 @@ function Main({ theme, toggle }: { theme: Theme; toggle: () => void }) {
   } else if (section === 'echeances') {
     page = <DeadlinesPage />
     active = 'echeances'
+  } else if (section === 'a-venir') {
+    page = <AgendaPage />
+    active = 'a-venir'
+  } else if (section === 'anniversaires') {
+    page = <BirthdaysPage />
+    active = 'anniversaires'
+  } else if (section === 'importer') {
+    page = <ImportPage />
+    active = 'importer'
   } else if (section === 'abonnements') {
     page = <SubscriptionsPage />
     active = 'abonnements'

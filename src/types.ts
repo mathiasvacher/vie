@@ -37,6 +37,8 @@ export interface EntryPayload {
   fields: Field[]
   notes: string
   files: Attachment[]
+  /** identifiant stable pour éviter les doublons lors d'un import */
+  importKey?: string
 }
 
 export interface Entry extends EntryPayload {
@@ -84,6 +86,23 @@ export interface SubscriptionPayload {
 }
 
 export interface Subscription extends SubscriptionPayload {
+  id: string
+  created_at: string
+  updated_at: string
+}
+
+/** Anniversaire : chiffré comme les fiches */
+export interface BirthdayPayload {
+  name: string
+  day: number
+  /** 1–12 */
+  month: number
+  year?: number | null
+  notes?: string
+  importKey?: string
+}
+
+export interface Birthday extends BirthdayPayload {
   id: string
   created_at: string
   updated_at: string
