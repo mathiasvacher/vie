@@ -49,7 +49,7 @@ export function buildAgenda(entries: Entry[], birthdays: Birthday[], subs: Subsc
       kind: 'birthday',
       date: d,
       days: daysUntil(toISO(d)),
-      title: b.name,
+      title: b.name === 'Moi' ? 'Ton anniversaire 🎉' : b.name,
       subtitle: age ? `${age} ans` : 'Anniversaire',
       href: '#/anniversaires',
       color: '#D9467A',

@@ -10,7 +10,7 @@ export default function TabBar({ active }: { active: string }) {
       </a>
       <a href="#/rubriques" className={on('rubriques')}>
         <Icon name="grid" />
-        <span>Rubriques</span>
+        <span>Documents</span>
       </a>
       <a href="#/nouveau" className="tab-add" aria-label="Nouvelle fiche">
         <Icon name="plus" size={24} />

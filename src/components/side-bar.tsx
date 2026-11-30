@@ -1,4 +1,3 @@
-import { CATEGORIES } from '../data/categories'
 import { useVault } from '../context/vault-context'
 import { isDemo } from '../services/backend'
 import type { Theme } from '../hooks/use-theme'
@@ -7,8 +6,6 @@ import ThemeSwitcher from './theme-switcher'
 
 export default function SideBar({ active, theme, toggleTheme }: { active: string; theme: Theme; toggleTheme: () => void }) {
   const { entries, user, lock, signOut } = useVault()
-  const counts: Record<string, number> = {}
-  for (const e of entries) counts[e.category] = (counts[e.category] ?? 0) + 1
   const cls = (key: string) => `nav-item${active === key ? ' active' : ''}`
 
   return (
@@ -30,6 +27,11 @@ export default function SideBar({ active, theme, toggleTheme }: { active: string
           <Icon name="cake" />
           <span>Anniversaires</span>
         </a>
+        <a className={`nav-item${active === 'rubriques' || active.startsWith('c:') ? ' active' : ''}`} href="#/rubriques">
+          <Icon name="file" />
+          <span>Documents</span>
+          <span className="count">{entries.length || ''}</span>
+        </a>
         <a className={cls('commandes')} href="#/commandes">
           <Icon name="box" />
           <span>Commandes</span>
@@ -50,16 +52,7 @@ export default function SideBar({ active, theme, toggleTheme }: { active: string
           <Icon name="abonnements" />
           <span>Abonnements</span>
         </a>
-        <div className="eyebrow nav-label">Rubriques</div>
-        {CATEGORIES.map((c) => (
-          <a key={c.id} className={cls('c:' + c.id)} href={`#/c/${c.id}`} style={{ '--cat': c.color } as React.CSSProperties}>
-            <span className="nav-icon">
-              <Icon name={c.id} />
-            </span>
-            <span>{c.label}</span>
-            <span className="count">{counts[c.id] || ''}</span>
-          </a>
-        ))}
+
       </nav>
       <div className="sidebar-foot">
         {isDemo ? <span className="pill">Mode démo</span> : <span className="muted small ellipsis">{user?.email}</span>}

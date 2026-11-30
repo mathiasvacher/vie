@@ -11,7 +11,7 @@ export default function SubsTile() {
   const months = nextMonths(subs, 8).map((m) => m.sum)
   const max = Math.max(1, ...months)
   return (
-    <a className="subs-tile section" href="#/abonnements" aria-label="Ouvrir Abonnements">
+    <a className="subs-tile" href="#/abonnements" aria-label="Ouvrir Abonnements">
       <div className="row-between">
         <span className="ico">
           <Icon name="abonnements" />

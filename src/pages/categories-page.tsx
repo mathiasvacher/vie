@@ -4,7 +4,7 @@ import Icon from '../components/icon'
 export default function CategoriesPage() {
   return (
     <>
-      <h1 className="page-title">Rubriques</h1>
+      <h1 className="page-title">Documents</h1>
       <div className="section quick-links">
         <a className="tile quick-link" href="#/commandes">
           <Icon name="box" />
