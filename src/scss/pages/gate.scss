@@ -1,0 +1,19 @@
+@use '../variables' as *;
+
+.gate { min-height: 100vh; min-height: 100dvh; display: grid; place-items: center; padding: 24px; }
+.gate-card {
+  width: min(420px, 100%);
+  background: var(--background-color-box); border: 1px solid var(--line-color); border-radius: $radius-lg;
+  padding: 28px; box-shadow: var(--shadow);
+  display: flex; flex-direction: column; gap: 16px;
+  h1 { font-size: 22px; }
+}
+.warn { background: var(--warn-bg); color: var(--warn-ink); padding: 12px 14px; border-radius: 10px; font-size: 14px; }
+.demo-note { font-size: 13px; color: var(--warn-ink); background: var(--warn-bg); padding: 6px 10px; border-radius: 8px; }
+
+.brand { display: flex; align-items: center; gap: 10px; font-weight: 650; font-size: 18px; }
+.brand-lg { font-size: 22px; }
+.brand-mark {
+  width: 32px; height: 32px; border-radius: 9px; display: grid; place-items: center;
+  background: var(--accent); color: var(--accent-ink); font-weight: 700; font-size: 17px;
+}

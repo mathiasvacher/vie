@@ -1,0 +1,89 @@
+import './scss/style.scss'
+
+import { useEffect, useState } from 'react'
+import Icon from './components/icon'
+import SideBar from './components/side-bar'
+import TabBar from './components/tab-bar'
+import Toaster from './components/toaster'
+import { useVault } from './context/vault-context'
+import { isCategory } from './data/categories'
+import { useHashRoute } from './hooks/use-hash-route'
+import { useTheme, type Theme } from './hooks/use-theme'
+import CategoriesPage from './pages/categories-page'
+import CategoryPage from './pages/category-page'
+import DeadlinesPage from './pages/deadlines-page'
+import EditorPage from './pages/editor-page'
+import EntryPage from './pages/entry-page'
+import { ErrorPage, LoadingPage, LoginPage, UnlockPage } from './pages/gate-page'
+import HomePage from './pages/home-page'
+import SearchPage from './pages/search-page'
+
+function Main({ theme, toggle }: { theme: Theme; toggle: () => void }) {
+  const parts = useHashRoute()
+  const [query, setQuery] = useState('')
+  const [section, arg] = parts
+
+  // Changer de page efface la recherche
+  useEffect(() => setQuery(''), [parts])
+
+  let page: React.ReactNode
+  let active = ''
+  if (query.trim()) {
+    page = <SearchPage query={query} />
+    active = 'search'
+  } else if (section === 'rubriques') {
+    page = <CategoriesPage />
+    active = 'rubriques'
+  } else if (section === 'echeances') {
+    page = <DeadlinesPage />
+    active = 'echeances'
+  } else if (section === 'c' && isCategory(arg)) {
+    page = <CategoryPage key={arg} cat={arg} />
+    active = 'c:' + arg
+  } else if (section === 'e' && arg) {
+    page = <EntryPage key={arg} id={arg} />
+  } else if (section === 'nouveau') {
+    page = <EditorPage key={'new' + (arg ?? '')} presetCat={arg} />
+    active = 'new'
+  } else if (section === 'modifier' && arg) {
+    page = <EditorPage key={'edit' + arg} id={arg} />
+  } else {
+    page = <HomePage />
+    active = 'home'
+  }
+
+  return (
+    <div className="shell">
+      <SideBar active={active} theme={theme} toggleTheme={toggle} />
+      <main className="main">
+        <header className="topbar">
+          <label className="search">
+            <Icon name="search" />
+            <input type="search" placeholder="Rechercher une fiche, un document…" autoComplete="off" value={query} onChange={(e) => setQuery(e.target.value)} />
+          </label>
+          <a className="btn btn-primary hide-mobile" href="#/nouveau">
+            <Icon name="plus" />
+            <span>Nouvelle fiche</span>
+          </a>
+        </header>
+        <div className="view">{page}</div>
+      </main>
+      <TabBar active={active} />
+    </div>
+  )
+}
+
+export default function App() {
+  const { phase, error } = useVault()
+  const { theme, toggle } = useTheme()
+  return (
+    <>
+      {phase === 'loading' && <LoadingPage />}
+      {phase === 'error' && <ErrorPage message={error} />}
+      {phase === 'login' && <LoginPage />}
+      {phase === 'unlock' && <UnlockPage />}
+      {phase === 'ready' && <Main theme={theme} toggle={toggle} />}
+      <Toaster />
+    </>
+  )
+}

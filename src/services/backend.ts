@@ -1,0 +1,197 @@
+// Deux backends interchangeables :
+//  - Supabase (production) : compte, base Postgres, stockage privé
+//  - Démo : localStorage + IndexedDB, rien ne sort du navigateur
+
+import type { SupabaseClient } from '@supabase/supabase-js'
+import { SUPABASE_KEY, SUPABASE_URL } from '../config'
+import type { EncryptedRow, VaultProfile, VaultUser } from '../types'
+
+export const isDemo = !SUPABASE_URL || !SUPABASE_KEY
+
+export interface Backend {
+  getUser(): Promise<VaultUser | null>
+  signIn(email: string, password: string): Promise<VaultUser>
+  signOut(): Promise<void>
+  getProfile(): Promise<VaultProfile | null>
+  createProfile(p: VaultProfile): Promise<void>
+  listEntries(): Promise<EncryptedRow[]>
+  saveEntry(row: { id: string; iv: string; data: string }): Promise<EncryptedRow>
+  deleteEntry(id: string): Promise<void>
+  filePath(fileId: string): string
+  uploadFile(path: string, bytes: Uint8Array<ArrayBuffer>): Promise<void>
+  downloadFile(path: string): Promise<ArrayBuffer | Uint8Array>
+  deleteFiles(paths: string[]): Promise<void>
+}
+
+export async function createBackend(): Promise<Backend> {
+  if (isDemo) return new DemoBackend()
+  const { createClient } = await import('@supabase/supabase-js')
+  return new SupabaseBackend(
+    createClient(SUPABASE_URL, SUPABASE_KEY, { auth: { persistSession: true, autoRefreshToken: true } }),
+  )
+}
+
+const ENTRY_COLS = 'id,iv,data,created_at,updated_at'
+const BUCKET = 'vault'
+
+class SupabaseBackend implements Backend {
+  private user: VaultUser | null = null
+  private sb: SupabaseClient
+  constructor(sb: SupabaseClient) {
+    this.sb = sb
+  }
+
+  async getUser() {
+    const { data } = await this.sb.auth.getSession()
+    const u = data.session?.user
+    this.user = u ? { id: u.id, email: u.email } : null
+    return this.user
+  }
+
+  async signIn(email: string, password: string) {
+    const { data, error } = await this.sb.auth.signInWithPassword({ email, password })
+    if (error) throw new Error(error.message === 'Invalid login credentials' ? 'Email ou mot de passe incorrect.' : error.message)
+    this.user = { id: data.user.id, email: data.user.email }
+    return this.user
+  }
+
+  async signOut() {
+    await this.sb.auth.signOut()
+    this.user = null
+  }
+
+  async getProfile() {
+    const { data, error } = await this.sb.from('vault_profile').select('salt,iterations,check_iv,check_data').maybeSingle()
+    if (error) throw error
+    return data as VaultProfile | null
+  }
+
+  async createProfile(p: VaultProfile) {
+    const { error } = await this.sb.from('vault_profile').insert(p)
+    if (error) throw error
+  }
+
+  async listEntries() {
+    const { data, error } = await this.sb.from('entries').select(ENTRY_COLS)
+    if (error) throw error
+    return data as EncryptedRow[]
+  }
+
+  async saveEntry(row: { id: string; iv: string; data: string }) {
+    const { data, error } = await this.sb
+      .from('entries')
+      .upsert({ ...row, updated_at: new Date().toISOString() })
+      .select(ENTRY_COLS)
+      .single()
+    if (error) throw error
+    return data as EncryptedRow
+  }
+
+  async deleteEntry(id: string) {
+    const { error } = await this.sb.from('entries').delete().eq('id', id)
+    if (error) throw error
+  }
+
+  filePath(fileId: string) {
+    if (!this.user) throw new Error('Non connecté')
+    return `${this.user.id}/${fileId}`
+  }
+
+  async uploadFile(path: string, bytes: Uint8Array<ArrayBuffer>) {
+    const blob = new Blob([bytes], { type: 'application/octet-stream' })
+    const { error } = await this.sb.storage.from(BUCKET).upload(path, blob, { contentType: 'application/octet-stream' })
+    if (error) throw error
+  }
+
+  async downloadFile(path: string) {
+    const { data, error } = await this.sb.storage.from(BUCKET).download(path)
+    if (error) throw error
+    return data.arrayBuffer()
+  }
+
+  async deleteFiles(paths: string[]) {
+    if (!paths.length) return
+    const { error } = await this.sb.storage.from(BUCKET).remove(paths)
+    if (error) throw error
+  }
+}
+
+interface DemoState {
+  profile: VaultProfile | null
+  entries: EncryptedRow[]
+}
+
+class DemoBackend implements Backend {
+  private k = 'vie-demo'
+  private user: VaultUser = { id: 'demo', email: 'mode démo' }
+
+  private load(): DemoState {
+    return JSON.parse(localStorage.getItem(this.k) || '{"profile":null,"entries":[]}')
+  }
+  private save(s: DemoState) {
+    localStorage.setItem(this.k, JSON.stringify(s))
+  }
+
+  async getUser() {
+    return this.user
+  }
+  async signIn() {
+    return this.user
+  }
+  async signOut() {}
+  async getProfile() {
+    return this.load().profile
+  }
+  async createProfile(p: VaultProfile) {
+    const s = this.load()
+    s.profile = p
+    this.save(s)
+  }
+  async listEntries() {
+    return this.load().entries
+  }
+  async saveEntry(row: { id: string; iv: string; data: string }) {
+    const s = this.load()
+    const now = new Date().toISOString()
+    const i = s.entries.findIndex((e) => e.id === row.id)
+    const r: EncryptedRow = { ...(i >= 0 ? s.entries[i] : { created_at: now }), ...row, updated_at: now }
+    if (i >= 0) s.entries[i] = r
+    else s.entries.push(r)
+    this.save(s)
+    return r
+  }
+  async deleteEntry(id: string) {
+    const s = this.load()
+    s.entries = s.entries.filter((e) => e.id !== id)
+    this.save(s)
+  }
+  filePath(fileId: string) {
+    return `demo/${fileId}`
+  }
+  async uploadFile(path: string, bytes: Uint8Array<ArrayBuffer>) {
+    await idb('put', path, bytes)
+  }
+  async downloadFile(path: string) {
+    const v = await idb<Uint8Array>('get', path)
+    if (!v) throw new Error('Fichier introuvable')
+    return v
+  }
+  async deleteFiles(paths: string[]) {
+    for (const p of paths) await idb('delete', p)
+  }
+}
+
+function idb<T = unknown>(op: 'put' | 'get' | 'delete', key: string, val?: unknown): Promise<T | undefined> {
+  return new Promise((resolve, reject) => {
+    const open = indexedDB.open('vie-demo-files', 1)
+    open.onupgradeneeded = () => open.result.createObjectStore('f')
+    open.onerror = () => reject(open.error)
+    open.onsuccess = () => {
+      const tx = open.result.transaction('f', op === 'get' ? 'readonly' : 'readwrite')
+      const st = tx.objectStore('f')
+      const r = op === 'put' ? st.put(val, key) : op === 'get' ? st.get(key) : st.delete(key)
+      r.onsuccess = () => resolve(r.result as T | undefined)
+      r.onerror = () => reject(r.error)
+    }
+  })
+}

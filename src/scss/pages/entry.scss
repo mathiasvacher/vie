@@ -1,0 +1,36 @@
+@use '../variables' as *;
+
+.detail { display: flex; flex-direction: column; gap: 14px; }
+.detail-head { display: flex; align-items: center; gap: 14px; flex-wrap: wrap; }
+.detail-title { flex: 1; min-width: 200px; h1 { font-size: 24px; } }
+.detail-actions { display: flex; gap: 8px; }
+.due-box { display: flex; align-items: center; gap: 10px; span { color: var(--text-color); } }
+.fields {
+  margin: 0; padding: 4px 16px;
+  > div { display: grid; grid-template-columns: minmax(120px, 1fr) 2fr; gap: 12px; padding: 10px 0; border-bottom: 1px solid var(--line-color); }
+  > div:last-child { border-bottom: 0; }
+  dt { color: var(--grey-text); font-size: 14px; }
+  dd { margin: 0; font-weight: 500; overflow-wrap: anywhere; user-select: all; -webkit-user-select: all; }
+}
+.notes { white-space: pre-wrap; }
+.file-icon { color: var(--grey-text); display: flex; &.drive { color: #1a73e8; } }
+.tags { display: flex; gap: 6px; flex-wrap: wrap; }
+.tag { font-size: 13px; padding: 3px 10px; border-radius: 99px; background: var(--background-color-soft); color: var(--grey-text); }
+
+.editor { margin-top: 16px; }
+.field-row { display: grid; grid-template-columns: 1fr 1.6fr auto; gap: 8px; align-items: center; }
+.file-chip {
+  display: flex; align-items: center; gap: 10px; padding: 6px 6px 6px 12px; border: 1px solid var(--line-color); border-radius: 10px; color: var(--grey-text);
+  .ellipsis { color: var(--text-color); flex: 1; }
+}
+.drive-add { display: flex; flex-direction: column; gap: 8px; padding: 12px; border-radius: 10px; background: var(--background-color-soft); }
+.drive-row { display: grid; grid-template-columns: 1fr 2fr auto; gap: 8px; }
+.file-pick { align-self: flex-start; flex-direction: row; }
+.lock-note svg { vertical-align: -2px; }
+
+@media (max-width: $mobile) {
+  .field-row { grid-template-columns: 1fr auto; .f-label { grid-column: 1 / -1; } }
+  .drive-row { grid-template-columns: 1fr auto; input:first-child { grid-column: 1 / -1; } }
+  .fields > div { grid-template-columns: 1fr; gap: 2px; }
+  .detail-actions .btn span { display: none; }
+}

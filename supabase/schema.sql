@@ -1,0 +1,69 @@
+-- ============================================================
+--  vie.mathiasvacher.fr — schéma Supabase
+--  À coller dans Supabase > SQL Editor > New query > Run
+--
+--  Principe : le serveur ne stocke QUE des données chiffrées.
+--  Tout (titre, rubrique, notes, noms de fichiers, fichiers)
+--  est chiffré dans le navigateur avec ta phrase secrète.
+-- ============================================================
+
+-- Profil du coffre : sel + valeur de contrôle de la phrase secrète
+create table if not exists public.vault_profile (
+  user_id     uuid primary key default auth.uid() references auth.users on delete cascade,
+  salt        text not null,
+  iterations  int  not null,
+  check_iv    text not null,
+  check_data  text not null,
+  created_at  timestamptz not null default now()
+);
+
+-- Fiches : contenu entièrement chiffré (iv + data)
+create table if not exists public.entries (
+  id          uuid primary key default gen_random_uuid(),
+  user_id     uuid not null default auth.uid() references auth.users on delete cascade,
+  iv          text not null,
+  data        text not null,
+  created_at  timestamptz not null default now(),
+  updated_at  timestamptz not null default now()
+);
+
+create index if not exists entries_user_idx on public.entries (user_id);
+
+-- ---------- Sécurité : chaque utilisateur ne voit que ses lignes ----------
+alter table public.vault_profile enable row level security;
+alter table public.entries       enable row level security;
+
+drop policy if exists "profil perso" on public.vault_profile;
+create policy "profil perso" on public.vault_profile
+  for all to authenticated
+  using (auth.uid() = user_id) with check (auth.uid() = user_id);
+
+drop policy if exists "fiches perso" on public.entries;
+create policy "fiches perso" on public.entries
+  for all to authenticated
+  using (auth.uid() = user_id) with check (auth.uid() = user_id);
+
+grant select, insert, update, delete on public.vault_profile to authenticated;
+grant select, insert, update, delete on public.entries       to authenticated;
+revoke all on public.vault_profile from anon;
+revoke all on public.entries       from anon;
+
+-- ---------- Stockage des fichiers (privé, chiffrés) ----------
+insert into storage.buckets (id, name, public)
+values ('vault', 'vault', false)
+on conflict (id) do nothing;
+
+drop policy if exists "vault lecture" on storage.objects;
+create policy "vault lecture" on storage.objects
+  for select to authenticated
+  using (bucket_id = 'vault' and (storage.foldername(name))[1] = auth.uid()::text);
+
+drop policy if exists "vault ajout" on storage.objects;
+create policy "vault ajout" on storage.objects
+  for insert to authenticated
+  with check (bucket_id = 'vault' and (storage.foldername(name))[1] = auth.uid()::text);
+
+drop policy if exists "vault suppression" on storage.objects;
+create policy "vault suppression" on storage.objects
+  for delete to authenticated
+  using (bucket_id = 'vault' and (storage.foldername(name))[1] = auth.uid()::text);
