@@ -207,3 +207,80 @@ function idb<T = unknown>(op: 'put' | 'get' | 'delete', key: string, val?: unkno
     }
   })
 }
+
+// ---------------------------------------------------------------------------
+// Cache local des lignes CHIFFRÉES : permet d'ouvrir le coffre instantanément
+// (déchiffrement local), puis de rafraîchir depuis le serveur en arrière-plan.
+// Le cache ne contient que des données illisibles sans la clé.
+
+export const TABLES: Table[] = ['entries', 'subscriptions', 'birthdays', 'contacts', 'health']
+export type Snapshot = Partial<Record<Table, EncryptedRow[] | null>>
+
+const cacheKey = (userId: string) => `vie-cache:${userId}`
+
+export function readCache(userId: string): Snapshot | null {
+  try {
+    const raw = localStorage.getItem(cacheKey(userId))
+    return raw ? (JSON.parse(raw) as Snapshot) : null
+  } catch {
+    return null
+  }
+}
+
+export function writeCache(userId: string, snap: Snapshot) {
+  try {
+    localStorage.setItem(cacheKey(userId), JSON.stringify(snap))
+  } catch {
+    // quota dépassé : on se passe du cache
+    localStorage.removeItem(cacheKey(userId))
+  }
+}
+
+export const clearCache = (userId: string) => localStorage.removeItem(cacheKey(userId))
+
+/** Met à jour le cache après un enregistrement ou une suppression */
+export function patchCache(userId: string, table: Table, row: EncryptedRow | null, deletedId?: string) {
+  const snap = readCache(userId)
+  if (!snap?.[table]) return
+  const rows = snap[table]!.filter((r) => r.id !== (row?.id ?? deletedId))
+  if (row) rows.push(row)
+  snap[table] = rows
+  writeCache(userId, snap)
+}
+
+/** Télécharge toutes les tables en parallèle (null = table absente côté serveur) */
+export async function fetchSnapshot(b: Backend): Promise<Snapshot> {
+  const res = await Promise.all(
+    TABLES.map(async (t) => {
+      try {
+        return [t, await b.listRows(t)] as const
+      } catch (e) {
+        if (t === 'entries') throw e
+        console.warn(`Table ${t} indisponible`, e)
+        return [t, null] as const
+      }
+    }),
+  )
+  return Object.fromEntries(res) as Snapshot
+}
+
+/** Enveloppe un backend pour que chaque écriture mette aussi à jour le cache local */
+export function withCachePatch(b: Backend, userId: string): Backend {
+  return new Proxy(b, {
+    get(target, prop, receiver) {
+      if (prop === 'saveRow')
+        return async (table: Table, row: { id: string; iv: string; data: string }) => {
+          const r = await target.saveRow(table, row)
+          patchCache(userId, table, r)
+          return r
+        }
+      if (prop === 'deleteRow')
+        return async (table: Table, id: string) => {
+          await target.deleteRow(table, id)
+          patchCache(userId, table, null, id)
+        }
+      const v = Reflect.get(target, prop, receiver)
+      return typeof v === 'function' ? v.bind(target) : v
+    },
+  })
+}

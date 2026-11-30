@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useMemo, useRef, useState, type ReactNode } from 'react'
 import { AUTO_LOCK_MINUTES } from '../config'
-import { createBackend, type Backend, type Table } from '../services/backend'
+import { clearCache, createBackend, fetchSnapshot, withCachePatch, readCache, writeCache, type Backend, type Snapshot, type Table } from '../services/backend'
 import * as C from '../services/crypto'
 import type {
   Birthday,
@@ -61,17 +61,23 @@ const fileKey = (n: string) =>
     .replace(/\s+/g, ' ')
     .trim()
 
-async function decryptAll<T>(k: CryptoKey, rows: EncryptedRow[]) {
-  const out: (T & { id: string; created_at: string; updated_at: string })[] = []
-  for (const r of rows) {
-    try {
-      const d = await C.decryptJSON<T>(k, r)
-      out.push({ ...d, id: r.id, created_at: r.created_at, updated_at: r.updated_at })
-    } catch {
-      console.warn('Ligne illisible', r.id)
-    }
-  }
-  return out
+type Row<T> = T & { id: string; created_at: string; updated_at: string }
+
+async function decryptAll<T>(k: CryptoKey, rows: EncryptedRow[]): Promise<Row<T>[]> {
+  const out = await Promise.all(
+    rows.map(async (r): Promise<Row<T> | null> => {
+      try {
+        const d = await C.decryptJSON<T>(k, r)
+        return { ...d, id: r.id, created_at: r.created_at, updated_at: r.updated_at }
+      } catch {
+        console.warn('Ligne illisible', r.id)
+        return null
+      }
+    }),
+  )
+  const ok: Row<T>[] = []
+  for (const x of out) if (x !== null) ok.push(x as Row<T>)
+  return ok
 }
 
 export function VaultProvider({ children }: { children: ReactNode }) {
@@ -90,6 +96,19 @@ export function VaultProvider({ children }: { children: ReactNode }) {
   const [health, setHealth] = useState<HealthItem[]>([])
   const [healthAvailable, setHealthAvailable] = useState(true)
   const keyRef = useRef<CryptoKey | null>(null)
+  // Données chiffrées téléchargées pendant l'écran de déverrouillage (Face ID / phrase)
+  const prefetchRef = useRef<Promise<Snapshot> | null>(null)
+
+  // Dès l'écran de déverrouillage, on télécharge les données chiffrées en parallèle
+  useEffect(() => {
+    if (phase === 'unlock' && backend && user && !prefetchRef.current) {
+      const p = withTimeout(fetchSnapshot(backend), 20_000, 'chargement des données')
+      p.catch(() => {
+        if (prefetchRef.current === p) prefetchRef.current = null
+      })
+      prefetchRef.current = p
+    }
+  }, [phase, backend, user])
 
   const afterLogin = useCallback(async (b: Backend) => {
     try {
@@ -152,39 +171,55 @@ export function VaultProvider({ children }: { children: ReactNode }) {
   const vault = useMemo<Vault>(() => {
     const need = () => {
       if (!backend) throw new Error('Backend non prêt')
-      return backend
+      return user ? withCachePatch(backend, user.id) : backend
     }
     const key = () => {
       if (!keyRef.current) throw new Error('Coffre verrouillé')
       return keyRef.current
     }
 
-    const loadAll = async (b: Backend, k: CryptoKey) => {
-      const out = await decryptAll<EntryPayload>(k, await withTimeout(b.listRows('entries'), 20_000, 'chargement des fiches'))
-      // Tables ajoutées après coup : l'appli fonctionne même si une migration n'a pas été lancée
-      const optional = async (table: Table, setOk: (v: boolean) => void) => {
-        try {
-          const rows = await withTimeout(b.listRows(table), 20_000, table)
-          setOk(true)
-          return rows
-        } catch (e) {
-          console.warn(`Table ${table} indisponible`, e)
-          setOk(false)
-          return [] as EncryptedRow[]
-        }
-      }
-      const [subRows, bdayRows, contactRows, healthRows] = await Promise.all([
-        optional('subscriptions', setSubsAvailable),
-        optional('birthdays', setBirthdaysAvailable),
-        optional('contacts', setContactsAvailable),
-        optional('health', setHealthAvailable),
+    /** Déchiffre un instantané et met à jour l'état */
+    const apply = async (k: CryptoKey, snap: Snapshot) => {
+      const [e, su, bd, co, he] = await Promise.all([
+        decryptAll<EntryPayload>(k, snap.entries ?? []),
+        decryptAll<SubscriptionPayload>(k, snap.subscriptions ?? []),
+        decryptAll<BirthdayPayload>(k, snap.birthdays ?? []),
+        decryptAll<ContactPayload>(k, snap.contacts ?? []),
+        decryptAll<HealthPayload>(k, snap.health ?? []),
       ])
+      setSubsAvailable(snap.subscriptions !== null)
+      setBirthdaysAvailable(snap.birthdays !== null)
+      setContactsAvailable(snap.contacts !== null)
+      setHealthAvailable(snap.health !== null)
+      setEntries(e.sort(byUpdated))
+      setSubs(su.sort(byUpdated))
+      setBirthdays(bd)
+      setContacts(co)
+      setHealth(he)
+    }
+
+    const loadAll = async (b: Backend, k: CryptoKey) => {
+      const uid = user?.id ?? 'demo'
+      const fresh = prefetchRef.current ?? withTimeout(fetchSnapshot(b), 20_000, 'chargement des données')
+      prefetchRef.current = null
+      const cached = readCache(uid)
       keyRef.current = k
-      setEntries(out.sort(byUpdated))
-      setSubs((await decryptAll<SubscriptionPayload>(k, subRows)).sort(byUpdated))
-      setBirthdays(await decryptAll<BirthdayPayload>(k, bdayRows))
-      setContacts(await decryptAll<ContactPayload>(k, contactRows))
-      setHealth(await decryptAll<HealthPayload>(k, healthRows))
+      if (cached?.entries) {
+        // Ouverture instantanée depuis le cache, puis mise à jour depuis le serveur
+        await apply(k, cached)
+        setPhase('ready')
+        fresh
+          .then(async (snap) => {
+            if (keyRef.current !== k) return
+            await apply(k, snap)
+            writeCache(uid, snap)
+          })
+          .catch((e) => console.warn('Rafraîchissement impossible, données du cache affichées', e))
+        return
+      }
+      const snap = await fresh
+      await apply(k, snap)
+      writeCache(uid, snap)
       setPhase('ready')
     }
 
@@ -231,6 +266,8 @@ export function VaultProvider({ children }: { children: ReactNode }) {
         setBirthdays([])
         setContacts([])
         setHealth([])
+        if (user) clearCache(user.id)
+        prefetchRef.current = null
         await need().signOut()
         setUser(null)
         setProfile(null)
