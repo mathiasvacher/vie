@@ -62,6 +62,8 @@ export interface Vault {
   deleteHealth(h: HealthItem): Promise<void>
   /** clé brute de la phrase secrète, pour activer Face ID (vérifiée avant usage) */
   unlockWithRawKey(raw: Uint8Array<ArrayBuffer>): Promise<void>
+  /** Ouvre le coffre avec la clé gardée sur l'appareil (option « rester déverrouillé ») */
+  unlockWithStoredKey(): Promise<boolean>
   importData(data: ImportFile, onProgress?: (msg: string) => void): Promise<ImportResult>
 }
 

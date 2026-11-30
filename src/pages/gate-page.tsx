@@ -78,7 +78,7 @@ export function LoginPage() {
 }
 
 export function UnlockPage() {
-  const { profile, unlock, unlockWithRawKey, signOut, user } = useVault()
+  const { profile, unlock, unlockWithRawKey, unlockWithStoredKey, signOut, user } = useVault()
   const creating = !profile
   const uid = user?.id ?? 'demo'
   const bio = !creating && biometricEnrolled(uid)
@@ -98,15 +98,21 @@ export function UnlockPage() {
     }
   }
 
-  // Face ID se lance tout seul à l'ouverture (si le navigateur l'autorise)
+  // À l'ouverture : clé gardée sur l'appareil, sinon Face ID automatique
   const autoTried = useRef(false)
   useEffect(() => {
-    if (bio && !autoTried.current && document.visibilityState === 'visible') {
-      autoTried.current = true
-      faceId(true)
-    }
+    if (creating || autoTried.current) return
+    autoTried.current = true
+    ;(async () => {
+      try {
+        if (await unlockWithStoredKey()) return
+      } catch (e) {
+        console.warn('Clé gardée inutilisable', e)
+      }
+      if (bio && document.visibilityState === 'visible') faceId(true)
+    })()
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [bio])
+  }, [bio, creating])
   const [busy, setBusy] = useState(false)
   const [err, setErr] = useState('')
 

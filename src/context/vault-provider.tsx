@@ -3,6 +3,7 @@ import { AUTO_LOCK_MINUTES } from '../config'
 import { clearCache, createBackend, fetchSnapshot, withCachePatch, readCache, writeCache, type Backend, type Snapshot, type Table } from '../services/backend'
 import * as C from '../services/crypto'
 import { mark, saveTiming } from '../utils/timing'
+import { clearKey, loadKey, saveKey, stayUnlocked } from '../services/keystore'
 import type {
   Birthday,
   BirthdayPayload,
@@ -188,6 +189,7 @@ export function VaultProvider({ children }: { children: ReactNode }) {
   }, [afterLogin])
 
   const lock = useCallback(() => {
+    if (user) clearKey(user.id)
     keyRef.current = null
     setEntries([])
     setSubs([])
@@ -195,11 +197,11 @@ export function VaultProvider({ children }: { children: ReactNode }) {
     setContacts([])
     setHealth([])
     setPhase('unlock')
-  }, [])
+  }, [user])
 
   // Verrouillage automatique après inactivité
   useEffect(() => {
-    if (phase !== 'ready') return
+    if (phase !== 'ready' || stayUnlocked()) return
     let last = Date.now()
     const touch = () => (last = Date.now())
     const check = () => {
@@ -257,9 +259,11 @@ export function VaultProvider({ children }: { children: ReactNode }) {
       const uid = user?.id ?? 'demo'
       const fresh = prefetchRef.current ?? withTimeout(fetchSnapshot(b), 20_000, 'chargement des données')
       prefetchRef.current = null
-      const cached = readCache(uid)
       keyRef.current = k
       mark('clé obtenue')
+      if (stayUnlocked()) saveKey(uid, k)
+      const cached = await readCache(uid)
+      mark(cached?.entries ? 'cache trouvé' : 'cache absent')
       if (cached?.entries) {
         // Ouverture instantanée depuis le cache, puis mise à jour depuis le serveur
         await apply(k, cached)
@@ -270,14 +274,14 @@ export function VaultProvider({ children }: { children: ReactNode }) {
           .then(async (snap) => {
             if (keyRef.current !== k) return
             await apply(k, snap)
-            writeCache(uid, snap)
+            await writeCache(uid, snap)
           })
           .catch((e) => console.warn('Rafraîchissement impossible, données du cache affichées', e))
         return
       }
       const snap = await fresh
       await apply(k, snap)
-      writeCache(uid, snap)
+      writeCache(uid, snap).catch(() => {})
       setPhase('ready')
       mark('coffre ouvert (serveur)')
       saveTiming()
@@ -329,7 +333,8 @@ export function VaultProvider({ children }: { children: ReactNode }) {
         setContacts([])
         setHealth([])
         if (user) {
-          clearCache(user.id)
+          clearCache(user.id).catch(() => {})
+          clearKey(user.id)
           localStorage.removeItem(profileKey(user.id))
         }
         localStorage.removeItem('vie-last-user')
@@ -356,6 +361,19 @@ export function VaultProvider({ children }: { children: ReactNode }) {
           if (!(await C.verifyCheck(k, profile.check_iv, profile.check_data))) throw new Error('Phrase secrète incorrecte.')
         }
         await loadAll(b, k)
+      },
+
+      async unlockWithStoredKey() {
+        if (!profile || !user || !stayUnlocked()) return false
+        const k = await loadKey(user.id)
+        if (!k) return false
+        if (!(await C.verifyCheck(k, profile.check_iv, profile.check_data))) {
+          await clearKey(user.id)
+          return false
+        }
+        mark('clé gardée sur l’appareil')
+        await loadAll(await ready(), k)
+        return true
       },
 
       async unlockWithRawKey(raw) {

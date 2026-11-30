@@ -218,34 +218,78 @@ export type Snapshot = Partial<Record<Table, EncryptedRow[] | null>>
 
 const cacheKey = (userId: string) => `vie-cache:${userId}`
 
-export function readCache(userId: string): Snapshot | null {
+/** Petit magasin IndexedDB (bien plus de place que localStorage, surtout sur Safari) */
+function cacheDb<T>(mode: IDBTransactionMode, run: (st: IDBObjectStore) => IDBRequest): Promise<T> {
+  return new Promise((resolve, reject) => {
+    const open = indexedDB.open('vie-cache', 1)
+    open.onupgradeneeded = () => open.result.createObjectStore('snap')
+    open.onerror = () => reject(open.error)
+    open.onsuccess = () => {
+      const db = open.result
+      const tx = db.transaction('snap', mode)
+      const r = run(tx.objectStore('snap'))
+      r.onsuccess = () => resolve(r.result as T)
+      r.onerror = () => reject(r.error)
+      tx.oncomplete = () => db.close()
+    }
+  })
+}
+
+export interface CacheStatus {
+  at: string
+  sizeKb: number
+  ok: boolean
+  error?: string
+}
+
+const setStatus = (st: CacheStatus) => localStorage.setItem('vie-cache-status', JSON.stringify(st))
+
+export const cacheStatus = (): CacheStatus | null => {
   try {
-    const raw = localStorage.getItem(cacheKey(userId))
-    return raw ? (JSON.parse(raw) as Snapshot) : null
+    return JSON.parse(localStorage.getItem('vie-cache-status') || 'null')
   } catch {
     return null
   }
 }
 
-export function writeCache(userId: string, snap: Snapshot) {
+export async function readCache(userId: string): Promise<Snapshot | null> {
   try {
-    localStorage.setItem(cacheKey(userId), JSON.stringify(snap))
-  } catch {
-    // quota dépassé : on se passe du cache
-    localStorage.removeItem(cacheKey(userId))
+    return (await cacheDb<Snapshot | undefined>('readonly', (st) => st.get(cacheKey(userId)))) ?? null
+  } catch (e) {
+    console.warn('Cache illisible', e)
+    return null
   }
 }
 
-export const clearCache = (userId: string) => localStorage.removeItem(cacheKey(userId))
+export async function writeCache(userId: string, snap: Snapshot) {
+  const sizeKb = Math.round(JSON.stringify(snap).length / 1024)
+  try {
+    await cacheDb('readwrite', (st) => st.put(snap, cacheKey(userId)))
+    setStatus({ at: new Date().toISOString(), sizeKb, ok: true })
+  } catch (e) {
+    console.warn('Cache non enregistré', e)
+    setStatus({ at: new Date().toISOString(), sizeKb, ok: false, error: (e as Error)?.message })
+  }
+}
+
+export async function clearCache(userId: string) {
+  localStorage.removeItem(cacheKey(userId)) // ancienne version
+  localStorage.removeItem('vie-cache-status')
+  try {
+    await cacheDb('readwrite', (st) => st.delete(cacheKey(userId)))
+  } catch {
+    /* rien */
+  }
+}
 
 /** Met à jour le cache après un enregistrement ou une suppression */
-export function patchCache(userId: string, table: Table, row: EncryptedRow | null, deletedId?: string) {
-  const snap = readCache(userId)
+export async function patchCache(userId: string, table: Table, row: EncryptedRow | null, deletedId?: string) {
+  const snap = await readCache(userId)
   if (!snap?.[table]) return
   const rows = snap[table]!.filter((r) => r.id !== (row?.id ?? deletedId))
   if (row) rows.push(row)
   snap[table] = rows
-  writeCache(userId, snap)
+  await writeCache(userId, snap)
 }
 
 /** Télécharge toutes les tables en parallèle (null = table absente côté serveur) */
@@ -271,13 +315,13 @@ export function withCachePatch(b: Backend, userId: string): Backend {
       if (prop === 'saveRow')
         return async (table: Table, row: { id: string; iv: string; data: string }) => {
           const r = await target.saveRow(table, row)
-          patchCache(userId, table, r)
+          patchCache(userId, table, r).catch(() => {})
           return r
         }
       if (prop === 'deleteRow')
         return async (table: Table, id: string) => {
           await target.deleteRow(table, id)
-          patchCache(userId, table, null, id)
+          patchCache(userId, table, null, id).catch(() => {})
         }
       const v = Reflect.get(target, prop, receiver)
       return typeof v === 'function' ? v.bind(target) : v

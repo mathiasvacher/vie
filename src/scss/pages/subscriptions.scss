@@ -169,3 +169,6 @@
 .health-row .cal-btn { align-self: flex-end; }
 .clickable { cursor: pointer; }
 .pill-ok { display: inline-flex; align-items: center; gap: 8px; color: var(--accent); font-weight: 600; }
+.toggle-row { flex-direction: row; align-items: flex-start; gap: 12px; font-weight: 400; cursor: pointer;
+  input { width: 22px; height: 22px; min-height: 0; margin-top: 2px; accent-color: var(--accent); flex: none; }
+}

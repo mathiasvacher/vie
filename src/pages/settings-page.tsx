@@ -2,7 +2,7 @@ import { useEffect, useState, type FormEvent } from 'react'
 import Icon from '../components/icon'
 import { useVault } from '../context/vault-context'
 import { AUTO_LOCK_MINUTES } from '../config'
-import { isDemo } from '../services/backend'
+import { cacheStatus, isDemo } from '../services/backend'
 import {
   bioError,
   biometricAvailable,
@@ -17,6 +17,7 @@ import * as C from '../services/crypto'
 import type { Theme } from '../hooks/use-theme'
 import { toast } from '../utils/toast'
 import { lastTiming } from '../utils/timing'
+import { clearKey, setStayUnlocked, stayUnlocked } from '../services/keystore'
 
 type Step = 'idle' | 'pass' | 'create' | 'confirm'
 
@@ -31,6 +32,7 @@ export default function SettingsPage({ theme, toggleTheme }: { theme: Theme; tog
   const [pending, setPending] = useState<PendingPasskey | null>(null)
   const [busy, setBusy] = useState(false)
   const [err, setErr] = useState('')
+  const [stay, setStay] = useState(stayUnlocked())
 
   useEffect(() => {
     biometricAvailable().then(setSupported)
@@ -219,7 +221,40 @@ export default function SettingsPage({ theme, toggleTheme }: { theme: Theme; tog
           <h2>Coffre</h2>
         </div>
         <div className="tile pad stack">
-          <p className="muted small">Verrouillage automatique après {AUTO_LOCK_MINUTES} minutes d'inactivité.</p>
+          <label className="toggle-row">
+            <input
+              type="checkbox"
+              checked={stay}
+              onChange={(e) => {
+                setStayUnlocked(e.target.checked)
+                setStay(e.target.checked)
+                if (!e.target.checked) clearKey(uid)
+                toast(e.target.checked ? 'Le coffre restera ouvert sur cet appareil' : 'Le coffre se verrouillera à nouveau')
+              }}
+            />
+            <span>
+              <b>Rester déverrouillé sur cet appareil</b>
+              <br />
+              <span className="muted small">
+                Plus besoin de Face ID ni de phrase secrète à chaque ouverture. La clé reste uniquement sur cet appareil, sous une
+                forme qui ne peut pas être copiée. Le bouton « Verrouiller » referme le coffre.
+              </span>
+            </span>
+          </label>
+          {!stay && <p className="muted small">Verrouillage automatique après {AUTO_LOCK_MINUTES} minutes d'inactivité.</p>}
+          {(() => {
+            const c = cacheStatus()
+            return (
+              <p className="muted small">
+                Cache chiffré sur cet appareil :{' '}
+                {!c
+                  ? 'pas encore enregistré'
+                  : c.ok
+                    ? `${c.sizeKb} Ko, mis à jour le ${new Date(c.at).toLocaleString('fr-FR')}`
+                    : `échec de l'enregistrement (${c.error ?? 'erreur inconnue'})`}
+              </p>
+            )
+          })()}
           <div className="row">
             <a className="btn" href="#/importer">
               <Icon name="upload" />
