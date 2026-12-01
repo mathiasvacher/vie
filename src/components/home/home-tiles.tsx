@@ -23,7 +23,7 @@ export default function HomeTiles() {
   const files = entries.reduce((n, e) => n + e.files.length, 0)
   const ordered = orders.filter((o) => o.status === 'ordered')
   const toReturn = orders.filter((o) => o.status === 'to_return')
-  const week = buildAgenda(entries, birthdays, subs, 7, health).filter((i) => i.days >= 0)
+  const week = buildAgenda(entries, birthdays, subs, 7, health, orders).filter((i) => i.days >= 0)
   const nextB = birthdays.map((b) => ({ b, d: daysUntil(toISO(nextBirthday(b))) })).sort((a, b) => a.d - b.d)[0]
   const nextAppt = health
     .filter((h) => h.kind === 'appointment' && h.date && daysUntil(h.date) >= 0)

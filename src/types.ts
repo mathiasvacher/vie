@@ -187,6 +187,8 @@ export interface OrderPayload {
   date?: string
   /** lien de suivi du colis */
   tracking?: string
+  /** date de livraison estimée (AAAA-MM-JJ) */
+  eta?: string
   importKey?: string
 }
 

@@ -1,5 +1,5 @@
 import { CAT } from '../data/categories'
-import type { Birthday, Entry, HealthItem, Subscription } from '../types'
+import type { Birthday, Entry, HealthItem, Order, Subscription } from '../types'
 import { daysUntil } from './format'
 import { nextDue, today0 } from './subscriptions'
 
@@ -23,7 +23,7 @@ export const ageAt = (b: { year?: number | null }, d: Date) => (b.year ? d.getFu
 export const toISO = (d: Date) =>
   `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`
 
-export type AgendaKind = 'birthday' | 'deadline' | 'payment' | 'health'
+export type AgendaKind = 'birthday' | 'deadline' | 'payment' | 'health' | 'delivery'
 
 export interface AgendaItem {
   key: string
@@ -37,7 +37,14 @@ export interface AgendaItem {
 }
 
 /** Tous les événements à venir : anniversaires, échéances des fiches, prélèvements */
-export function buildAgenda(entries: Entry[], birthdays: Birthday[], subs: Subscription[], horizonDays = 365, health: HealthItem[] = []): AgendaItem[] {
+export function buildAgenda(
+  entries: Entry[],
+  birthdays: Birthday[],
+  subs: Subscription[],
+  horizonDays = 365,
+  health: HealthItem[] = [],
+  orders: Order[] = [],
+): AgendaItem[] {
   const t0 = today0()
   const items: AgendaItem[] = []
 
@@ -98,6 +105,20 @@ export function buildAgenda(entries: Entry[], birthdays: Birthday[], subs: Subsc
       subtitle: h.kind === 'vaccine' ? 'Santé' : [h.time ? h.time.replace(':', ' h ') : '', h.who].filter(Boolean).join(' · ') || 'Rendez-vous médical',
       href: '#/sante',
       color: '#c8513f',
+    })
+  }
+
+  for (const o of orders) {
+    if (o.status !== 'ordered' || !o.eta) continue
+    items.push({
+      key: 'o' + o.id,
+      kind: 'delivery',
+      date: new Date(o.eta + 'T12:00:00'),
+      days: Math.max(0, daysUntil(o.eta)),
+      title: `Livraison ${o.merchant}`,
+      subtitle: o.items.map((i) => i.name).join(', ') || 'Commande',
+      href: '#/commandes',
+      color: '#3d7fa6',
     })
   }
 

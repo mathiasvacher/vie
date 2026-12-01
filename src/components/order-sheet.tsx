@@ -3,6 +3,7 @@ import { useVault } from '../context/vault-context'
 import type { Order, OrderStatus } from '../types'
 import { itemsToText, parseItems, STATUS, STATUS_ORDER } from '../utils/orders'
 import { toast } from '../utils/toast'
+import { today } from '../utils/finance'
 
 export default function OrderSheet({ order, onClose }: { order: Order | null; onClose: () => void }) {
   const { saveOrder, deleteOrder } = useVault()
@@ -12,7 +13,8 @@ export default function OrderSheet({ order, onClose }: { order: Order | null; on
   const [status, setStatus] = useState<OrderStatus>(order?.status ?? 'ordered')
   const [items, setItems] = useState(itemsToText(order?.items ?? []))
   const [account, setAccount] = useState(order?.account ?? '')
-  const [date, setDate] = useState(order?.date ?? '')
+  const [date, setDate] = useState(order ? (order.date ?? '') : today())
+  const [eta, setEta] = useState(order?.eta ?? '')
   const [tracking, setTracking] = useState(order?.tracking ?? '')
   const [notes, setNotes] = useState(order?.notes ?? '')
   const [err, setErr] = useState('')
@@ -41,6 +43,7 @@ export default function OrderSheet({ order, onClose }: { order: Order | null; on
           items: parseItems(items, order?.items),
           account: account.trim(),
           date,
+          eta,
           tracking: tracking.trim(),
           notes: notes.trim(),
         },
@@ -101,16 +104,22 @@ export default function OrderSheet({ order, onClose }: { order: Order | null; on
         </label>
         <div className="two">
           <label>
-            <span>
-              Compte <span className="muted small">(facultatif)</span>
-            </span>
-            <input value={account} onChange={(e) => setAccount(e.target.value)} placeholder="ex. inutile.mv" />
-          </label>
-          <label>
             Date de commande
             <input type="date" value={date} onChange={(e) => setDate(e.target.value)} />
           </label>
+          <label>
+            <span>
+              Livraison estimée <span className="muted small">(facultatif)</span>
+            </span>
+            <input type="date" value={eta} onChange={(e) => setEta(e.target.value)} />
+          </label>
         </div>
+        <label>
+          <span>
+            Compte <span className="muted small">(facultatif)</span>
+          </span>
+          <input value={account} onChange={(e) => setAccount(e.target.value)} placeholder="ex. inutile.mv" />
+        </label>
         <label>
           <span>
             Lien de suivi <span className="muted small">(facultatif)</span>

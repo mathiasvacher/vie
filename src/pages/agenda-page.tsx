@@ -12,12 +12,13 @@ const FILTERS: { k: AgendaKind | 'all'; label: string }[] = [
   { k: 'deadline', label: 'Échéances' },
   { k: 'health', label: 'Santé' },
   { k: 'payment', label: 'Prélèvements' },
+  { k: 'delivery', label: 'Livraisons' },
 ]
 
 export default function AgendaPage() {
-  const { entries, birthdays, subs, health } = useVault()
+  const { entries, birthdays, subs, health, orders } = useVault()
   const [filter, setFilter] = useState<AgendaKind | 'all'>('all')
-  const all = buildAgenda(entries, birthdays, subs, 365, health)
+  const all = buildAgenda(entries, birthdays, subs, 365, health, orders)
   const exportAll = () => {
     const evs = [
       ...birthdays.map(birthdayEvent),

@@ -3,12 +3,12 @@ import { buildAgenda } from '../../utils/agenda'
 import { dueLabel } from '../../utils/format'
 import Icon from '../icon'
 
-const ICON = { birthday: 'cake', deadline: 'clock', payment: 'abonnements', health: 'stethoscope' } as const
+const ICON = { birthday: 'cake', deadline: 'clock', payment: 'abonnements', health: 'stethoscope', delivery: 'box' } as const
 
 /** Widget « Aujourd'hui » : la phrase du jour et les 3 prochains événements */
 export default function TodayWidget() {
   const { entries, birthdays, subs, health, orders } = useVault()
-  const items = buildAgenda(entries, birthdays, subs, 14, health).filter((i) => i.days >= 0)
+  const items = buildAgenda(entries, birthdays, subs, 14, health, orders).filter((i) => i.days >= 0)
   const today = items.filter((i) => i.days === 0)
   const week = items.filter((i) => i.days <= 7)
   const toReturn = orders.filter((o) => o.status === 'to_return').length

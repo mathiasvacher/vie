@@ -5,6 +5,7 @@ import { useVault } from '../context/vault-context'
 import type { Order, OrderStatus } from '../types'
 import { euro, orderTotal, STATUS, sumOrders } from '../utils/orders'
 import { toast } from '../utils/toast'
+import { daysUntil } from '../utils/format'
 
 const SECTIONS: { status: OrderStatus[]; title: string; hint: string }[] = [
   { status: ['to_return'], title: 'À renvoyer', hint: 'Colis à préparer et déposer' },
@@ -17,6 +18,14 @@ export default function OrdersPage() {
   const { orders, ordersAvailable, saveOrder } = useVault()
   const [editing, setEditing] = useState<Order | null | undefined>(undefined)
   const [showArchive, setShowArchive] = useState(false)
+  // Sections repliées, mémorisées sur l'appareil
+  const [folded, setFolded] = useState<string[]>(() => JSON.parse(localStorage.getItem('vie-orders-folded') || '[]'))
+  const toggleFold = (k: string) =>
+    setFolded((f) => {
+      const next = f.includes(k) ? f.filter((x) => x !== k) : [...f, k]
+      localStorage.setItem('vie-orders-folded', JSON.stringify(next))
+      return next
+    })
 
   const save = async (o: Order, patch: Partial<Order>, msg?: string) => {
     const { id, created_at, updated_at, ...payload } = o
@@ -33,7 +42,10 @@ export default function OrdersPage() {
 
   const toggleItem = (o: Order, i: number) => save(o, { items: o.items.map((it, j) => (j === i ? { ...it, done: !it.done } : it)) })
 
-  const by = (s: OrderStatus[]) => orders.filter((o) => s.includes(o.status)).sort((a, b) => a.merchant.localeCompare(b.merchant, 'fr'))
+  const by = (s: OrderStatus[]) =>
+    orders
+      .filter((o) => s.includes(o.status))
+      .sort((a, b) => (a.eta || '9999').localeCompare(b.eta || '9999') || a.merchant.localeCompare(b.merchant, 'fr'))
   const archive = by(['refunded', 'done'])
 
   const header = (
@@ -92,6 +104,16 @@ export default function OrdersPage() {
             ))}
           </ul>
         )}
+        {o.status === 'ordered' && o.eta && (
+          <p className={`small eta ${daysUntil(o.eta) < 0 ? 'late' : ''}`}>
+            <Icon name="box" size={14} />{' '}
+            {(() => {
+              const d = daysUntil(o.eta)
+              const when = new Date(o.eta + 'T12:00').toLocaleDateString('fr-FR', { weekday: 'short', day: 'numeric', month: 'short' })
+              return d < 0 ? `Livraison prévue le ${when} : en retard de ${-d} j` : d === 0 ? "Livraison prévue aujourd'hui" : d === 1 ? 'Livraison prévue demain' : `Livraison prévue ${when} (dans ${d} j)`
+            })()}
+          </p>
+        )}
         {o.notes && <p className="muted small">{o.notes}</p>}
         <div className="order-actions">
           <span className="status-pill">{st.label}</span>
@@ -137,13 +159,16 @@ export default function OrdersPage() {
         if (!list.length) return null
         return (
           <section key={sec.title} className="section">
-            <div className="section-head">
+            <button className="section-head fold-head" onClick={() => toggleFold(sec.title)} aria-expanded={!folded.includes(sec.title)}>
               <h2>
-                {sec.title} <span className="muted small">· {sec.hint}</span>
+                <span className={`fold-arrow${folded.includes(sec.title) ? '' : ' open'}`}>
+                  <Icon name="back" size={14} />
+                </span>
+                {sec.title} <span className="muted small">· {list.length}</span>
               </h2>
               <span className="muted small num">{euro(sumOrders(list))}</span>
-            </div>
-            <div className="order-grid">{list.map(card)}</div>
+            </button>
+            {!folded.includes(sec.title) && <div className="order-grid">{list.map(card)}</div>}
           </section>
         )
       })}
