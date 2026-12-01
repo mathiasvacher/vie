@@ -220,6 +220,10 @@ export default function SettingsPage({ theme, toggleTheme }: { theme: Theme; tog
           </label>
           {!stay && <p className="muted small">Verrouillage automatique après {AUTO_LOCK_MINUTES} minutes d'inactivité.</p>}
           <div className="row">
+            <a className="btn" href="#/corbeille">
+              <Icon name="trash" />
+              <span>Corbeille</span>
+            </a>
             <button className="btn" onClick={lock}>
               <Icon name="lock" />
               <span>Verrouiller</span>

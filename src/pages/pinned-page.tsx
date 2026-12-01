@@ -14,6 +14,14 @@ export default function PinnedPage() {
     <>
       <h1 className="page-title">Documents importants</h1>
       <p className="muted page-sub">Tes papiers essentiels, à portée de main. Un appui pour les ouvrir.</p>
+      <a className="tile emergency-link section" href="#/urgence">
+        <Icon name="sos" />
+        <span>
+          <b>En cas d'urgence</b>
+          <br />
+          <span className="muted small">Groupe sanguin, allergies, personnes à prévenir</span>
+        </span>
+      </a>
 
       {pinned.length ? (
         <div className="pinned-grid section">

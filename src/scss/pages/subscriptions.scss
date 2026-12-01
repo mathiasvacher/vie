@@ -353,3 +353,22 @@
 .sheet .order-head h3 { font-size: 20px; }
 .sheet .status-pill { align-self: flex-start; font-size: 12px; font-weight: 700; padding: 4px 10px; border-radius: 99px;
   color: var(--cat); background: color-mix(in srgb, var(--cat) 13%, transparent); }
+
+/* ---------- copier ---------- */
+.fields dd { display: flex; align-items: center; gap: 6px; user-select: text; -webkit-user-select: text; > span { flex: 1; min-width: 0; } }
+.copy-btn { color: var(--grey-text); min-height: 32px; padding: 6px; flex: none; &:hover { color: var(--accent); } }
+.chip-group { display: inline-flex; align-items: center; gap: 2px; max-width: 100%; }
+
+/* ---------- urgence ---------- */
+.emergency-head { display: flex; align-items: center; gap: 14px; > svg { color: var(--danger); } }
+.emergency-fields dd { font-size: 16px; }
+.emergency-person { display: flex; align-items: center; gap: 12px; padding: 12px 14px; b { font-size: 16px; } }
+.emergency-numbers { display: grid; grid-template-columns: repeat(4, 1fr); gap: 8px;
+  @media (max-width: 760px) { grid-template-columns: repeat(2, 1fr); }
+}
+.emergency-number { display: flex; flex-direction: column; align-items: center; padding: 12px; text-align: center;
+  b { font-size: 26px; color: var(--danger); }
+}
+.emergency-link { display: flex; align-items: center; gap: 12px; padding: 12px 14px; color: inherit;
+  > svg { color: var(--danger); flex: none; }
+}

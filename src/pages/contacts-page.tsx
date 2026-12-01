@@ -5,6 +5,7 @@ import { useVault } from '../context/vault-context'
 import { CONTACT_GROUPS, groupColor } from '../data/contact-groups'
 import type { Contact } from '../types'
 import { initials } from '../utils/subscriptions'
+import CopyButton from '../components/copy-button'
 
 const tel = (p: string) => 'tel:' + p.replace(/[^\d+]/g, '')
 const maps = (a: string) => 'https://maps.apple.com/?q=' + encodeURIComponent(a)
@@ -68,14 +69,20 @@ export default function ContactsPage() {
                   </button>
                   <div className="contact-actions">
                     {c.phones.map((p) => (
-                      <a key={p} className="chip-link" href={tel(p)}>
-                        <Icon name="phone" size={15} /> {p}
-                      </a>
+                      <span key={p} className="chip-group">
+                        <a className="chip-link" href={tel(p)}>
+                          <Icon name="phone" size={15} /> {p}
+                        </a>
+                        <CopyButton value={p} label="Numéro" />
+                      </span>
                     ))}
                     {c.emails.map((m) => (
-                      <a key={m} className="chip-link" href={'mailto:' + m}>
-                        <Icon name="mail" size={15} /> {m}
-                      </a>
+                      <span key={m} className="chip-group">
+                        <a className="chip-link" href={'mailto:' + m}>
+                          <Icon name="mail" size={15} /> {m}
+                        </a>
+                        <CopyButton value={m} label="Email" />
+                      </span>
                     ))}
                     {c.address && (
                       <a className="chip-link" href={maps(c.address)} target="_blank" rel="noopener noreferrer">

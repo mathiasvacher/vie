@@ -24,7 +24,7 @@ import type {
   VaultProfile,
   VaultUser,
 } from '../types'
-import { VaultContext, type ImportResult, type Phase, type SaveInput, type Vault } from './vault-context'
+import { VaultContext, type ImportResult, type Phase, type SaveInput, type TrashItem, type Vault } from './vault-context'
 
 const byUpdated = (a: { updated_at: string }, b: { updated_at: string }) => (b.updated_at || '').localeCompare(a.updated_at || '')
 
@@ -74,6 +74,13 @@ const rememberProfile = (uid: string, p: VaultProfile | null) => {
   if (p) localStorage.setItem(profileKey(uid), JSON.stringify(p))
 }
 
+type AnyRow = { id: string; created_at: string; updated_at: string; deletedAt?: string } & Record<string, unknown>
+
+const TRASH_DAYS = 30
+
+/** Titre lisible d'un élément, quelle que soit sa table */
+const titleOf = (x: AnyRow) => String(x.title ?? x.name ?? x.merchant ?? 'Élément')
+
 type Row<T> = T & { id: string; created_at: string; updated_at: string }
 
 async function decryptAll<T>(k: CryptoKey, rows: EncryptedRow[]): Promise<Row<T>[]> {
@@ -112,6 +119,7 @@ export function VaultProvider({ children }: { children: ReactNode }) {
   const [ordersAvailable, setOrdersAvailable] = useState(true)
   const [accounts, setAccounts] = useState<Account[]>([])
   const [accountsAvailable, setAccountsAvailable] = useState(true)
+  const [trash, setTrash] = useState<(TrashItem & { item: AnyRow })[]>([])
   const keyRef = useRef<CryptoKey | null>(null)
   // Données chiffrées téléchargées pendant l'écran de déverrouillage (Face ID / phrase)
   const prefetchRef = useRef<Promise<Snapshot> | null>(null)
@@ -262,13 +270,71 @@ export function VaultProvider({ children }: { children: ReactNode }) {
       setHealthAvailable(snap.health !== null)
       setOrdersAvailable(snap.orders !== null)
       setAccountsAvailable(snap.finances !== null)
-      setEntries(e.sort(byUpdated))
-      setSubs(su.sort(byUpdated))
-      setBirthdays(bd)
-      setContacts(co)
-      setHealth(he)
-      setOrders(or.sort(byUpdated))
-      setAccounts(fi)
+      const live = <T extends { deletedAt?: string }>(xs: T[]) => xs.filter((x) => !x.deletedAt)
+      const dead = (table: Table, xs: { deletedAt?: string }[]) =>
+        (xs as AnyRow[]).filter((x) => x.deletedAt).map((x) => ({ table, id: x.id, title: titleOf(x), deletedAt: x.deletedAt!, item: x }))
+      setEntries(live(e).sort(byUpdated))
+      setSubs(live(su).sort(byUpdated))
+      setBirthdays(live(bd))
+      setContacts(live(co))
+      setHealth(live(he))
+      setOrders(live(or).sort(byUpdated))
+      setAccounts(live(fi))
+      const t = [
+        ...dead('entries', e),
+        ...dead('subscriptions', su),
+        ...dead('birthdays', bd),
+        ...dead('contacts', co),
+        ...dead('health', he),
+        ...dead('orders', or),
+        ...dead('finances', fi),
+      ].sort((a, b) => b.deletedAt.localeCompare(a.deletedAt))
+      setTrash(t)
+      return t
+    }
+
+    /** Accès générique aux listes, par table */
+    const setters: Record<Table, (f: (prev: AnyRow[]) => AnyRow[]) => void> = {
+      entries: (f) => setEntries((p) => f(p as unknown as AnyRow[]) as unknown as Entry[]),
+      subscriptions: (f) => setSubs((p) => f(p as unknown as AnyRow[]) as unknown as Subscription[]),
+      birthdays: (f) => setBirthdays((p) => f(p as unknown as AnyRow[]) as unknown as Birthday[]),
+      contacts: (f) => setContacts((p) => f(p as unknown as AnyRow[]) as unknown as Contact[]),
+      health: (f) => setHealth((p) => f(p as unknown as AnyRow[]) as unknown as HealthItem[]),
+      orders: (f) => setOrders((p) => f(p as unknown as AnyRow[]) as unknown as Order[]),
+      finances: (f) => setAccounts((p) => f(p as unknown as AnyRow[]) as unknown as Account[]),
+    }
+
+    const strip = (x: AnyRow) => {
+      const { id, created_at, updated_at, ...p } = x
+      void id
+      void created_at
+      void updated_at
+      return p
+    }
+
+    /** Met un élément à la corbeille (récupérable 30 jours) */
+    const toTrash = async (table: Table, x: AnyRow) => {
+      const deletedAt = new Date().toISOString()
+      await need().saveRow(table, { id: x.id, ...(await C.encryptJSON(key(), { ...strip(x), deletedAt })) })
+      setters[table]((prev) => prev.filter((y) => y.id !== x.id))
+      setTrash((prev) => [{ table, id: x.id, title: titleOf(x), deletedAt, item: { ...x, deletedAt } }, ...prev])
+    }
+
+    /** Suppression définitive (et des fichiers chiffrés d'un document) */
+    const purge = async (t: TrashItem & { item: AnyRow }) => {
+      const b = need()
+      await b.deleteRow(t.table, t.id)
+      if (t.table === 'entries') {
+        const files = (t.item.files as Entry['files'] | undefined) ?? []
+        b.deleteFiles(files.filter((f): f is StoredFile => f.kind === 'file').map((f) => f.path)).catch(console.warn)
+      }
+      setTrash((prev) => prev.filter((x) => x.id !== t.id))
+    }
+
+    /** Vide la corbeille des éléments de plus de 30 jours (en arrière-plan) */
+    const autoPurge = (_b: Backend, t: (TrashItem & { item: AnyRow })[]) => {
+      const limit = Date.now() - TRASH_DAYS * 864e5
+      for (const x of t) if (new Date(x.deletedAt).getTime() < limit) purge(x).catch(console.warn)
     }
 
     const loadAll = async (b: Backend, k: CryptoKey) => {
@@ -289,15 +355,17 @@ export function VaultProvider({ children }: { children: ReactNode }) {
         fresh
           .then(async (snap) => {
             if (keyRef.current !== k) return
-            await apply(k, snap)
+            const t = await apply(k, snap)
             await writeCache(uid, snap)
+            autoPurge(b, t)
           })
           .catch((e) => console.warn('Rafraîchissement impossible, données du cache affichées', e))
         return
       }
       const snap = await fresh
-      await apply(k, snap)
+      const t = await apply(k, snap)
       writeCache(uid, snap).catch(() => {})
+      autoPurge(b, t)
       setPhase('ready')
       mark('coffre ouvert (serveur)')
       saveTiming()
@@ -336,6 +404,22 @@ export function VaultProvider({ children }: { children: ReactNode }) {
       ordersAvailable,
       accounts,
       accountsAvailable,
+      trash: trash.map(({ table, id, title, deletedAt }) => ({ table, id, title, deletedAt })),
+
+      async restoreFromTrash(t) {
+        const full = trash.find((x) => x.id === t.id)
+        if (!full) return
+        const { deletedAt, ...rest } = full.item
+        void deletedAt
+        const row = await need().saveRow(t.table, { id: t.id, ...(await C.encryptJSON(key(), strip(rest as AnyRow))) })
+        setters[t.table]((prev) => [{ ...rest, created_at: row.created_at, updated_at: row.updated_at } as AnyRow, ...prev])
+        setTrash((prev) => prev.filter((x) => x.id !== t.id))
+      },
+
+      async purgeFromTrash(t) {
+        const full = trash.find((x) => x.id === t.id)
+        if (full) await purge(full)
+      },
 
       async signIn(email, password) {
         const b = need()
@@ -438,13 +522,7 @@ export function VaultProvider({ children }: { children: ReactNode }) {
         }
       },
 
-      async deleteEntry(entry) {
-        const b = need()
-        await b.deleteRow('entries', entry.id)
-        const paths = entry.files.filter((f): f is StoredFile => f.kind === 'file').map((f) => f.path)
-        b.deleteFiles(paths).catch(console.warn)
-        setEntries((prev) => prev.filter((x) => x.id !== entry.id))
-      },
+      deleteEntry: (entry) => toTrash('entries', entry as unknown as AnyRow),
 
       async readFile(file) {
         const raw = await need().downloadFile(file.path)
@@ -460,10 +538,7 @@ export function VaultProvider({ children }: { children: ReactNode }) {
         return sub
       },
 
-      async deleteSub(sub) {
-        await need().deleteRow('subscriptions', sub.id)
-        setSubs((prev) => prev.filter((x) => x.id !== sub.id))
-      },
+      deleteSub: (sub) => toTrash('subscriptions', sub as unknown as AnyRow),
 
       saveBirthday: (payload, existing) => saveIn<BirthdayPayload, Birthday>('birthdays', payload, existing, setBirthdays),
       saveContact: (payload, existing) => saveIn<ContactPayload, Contact>('contacts', payload, existing, setContacts),
@@ -472,30 +547,15 @@ export function VaultProvider({ children }: { children: ReactNode }) {
 
       saveAccount: (payload, existing) => saveIn<AccountPayload, Account>('finances', payload, existing, setAccounts),
 
-      async deleteAccount(a) {
-        await need().deleteRow('finances', a.id)
-        setAccounts((prev) => prev.filter((x) => x.id !== a.id))
-      },
+      deleteAccount: (a) => toTrash('finances', a as unknown as AnyRow),
 
-      async deleteOrder(o) {
-        await need().deleteRow('orders', o.id)
-        setOrders((prev) => prev.filter((x) => x.id !== o.id))
-      },
+      deleteOrder: (o) => toTrash('orders', o as unknown as AnyRow),
 
-      async deleteContact(c) {
-        await need().deleteRow('contacts', c.id)
-        setContacts((prev) => prev.filter((x) => x.id !== c.id))
-      },
+      deleteContact: (c) => toTrash('contacts', c as unknown as AnyRow),
 
-      async deleteHealth(h) {
-        await need().deleteRow('health', h.id)
-        setHealth((prev) => prev.filter((x) => x.id !== h.id))
-      },
+      deleteHealth: (h) => toTrash('health', h as unknown as AnyRow),
 
-      async deleteBirthday(bd) {
-        await need().deleteRow('birthdays', bd.id)
-        setBirthdays((prev) => prev.filter((x) => x.id !== bd.id))
-      },
+      deleteBirthday: (bd) => toTrash('birthdays', bd as unknown as AnyRow),
 
       async importData(data, onProgress) {
         const b = need()
@@ -769,7 +829,7 @@ export function VaultProvider({ children }: { children: ReactNode }) {
         return res
       },
     }
-  }, [phase, error, backend, user, profile, entries, subs, subsAvailable, birthdays, birthdaysAvailable, contacts, contactsAvailable, health, healthAvailable, orders, ordersAvailable, accounts, accountsAvailable, afterLogin, lock])
+  }, [phase, error, backend, user, profile, entries, subs, subsAvailable, birthdays, birthdaysAvailable, contacts, contactsAvailable, health, healthAvailable, orders, ordersAvailable, accounts, accountsAvailable, trash, afterLogin, lock])
 
   return <VaultContext.Provider value={vault}>{children}</VaultContext.Provider>
 }

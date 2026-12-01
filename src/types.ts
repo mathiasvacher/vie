@@ -37,6 +37,8 @@ export interface Field {
 
 /** Contenu d'une fiche : tout ceci est chiffré avant l'envoi */
 export interface EntryPayload {
+  /** mis à la corbeille le (ISO) */
+  deletedAt?: string
   category: CategoryId
   /** sous-catégorie libre (ex. Travail → Fluid Topics) */
   subcategory?: string
@@ -83,6 +85,8 @@ export type SubCategory =
 
 /** Abonnement / prélèvement récurrent : chiffré comme les fiches */
 export interface SubscriptionPayload {
+  /** mis à la corbeille le (ISO) */
+  deletedAt?: string
   name: string
   amount: number
   /** jour du mois du prélèvement (1–31) */
@@ -103,6 +107,8 @@ export interface Subscription extends SubscriptionPayload {
 
 /** Anniversaire : chiffré comme les fiches */
 export interface BirthdayPayload {
+  /** mis à la corbeille le (ISO) */
+  deletedAt?: string
   name: string
   day: number
   /** 1–12 */
@@ -122,6 +128,8 @@ export type ContactGroup = 'Urgence' | 'Santé' | 'Logement' | 'Administration' 
 
 /** Contact utile : chiffré comme les fiches */
 export interface ContactPayload {
+  /** mis à la corbeille le (ISO) */
+  deletedAt?: string
   name: string
   role: string
   group: ContactGroup
@@ -142,6 +150,8 @@ export type HealthKind = 'appointment' | 'vaccine' | 'treatment' | 'info'
 
 /** Élément du suivi médical : chiffré comme les fiches */
 export interface HealthPayload {
+  /** mis à la corbeille le (ISO) */
+  deletedAt?: string
   kind: HealthKind
   /** rendez-vous : motif · vaccin : nom · traitement : médicament · info : intitulé */
   title: string
@@ -176,6 +186,8 @@ export interface OrderItem {
 
 /** Commande en ligne : chiffrée comme les fiches */
 export interface OrderPayload {
+  /** mis à la corbeille le (ISO) */
+  deletedAt?: string
   merchant: string
   amount: number | null
   status: OrderStatus
@@ -209,6 +221,8 @@ export interface BalancePoint {
 
 /** Compte / endroit où il y a de l'argent, avec l'historique de ses soldes : chiffré */
 export interface AccountPayload {
+  /** mis à la corbeille le (ISO) */
+  deletedAt?: string
   name: string
   kind: AccountKind
   institution?: string

@@ -8,7 +8,7 @@ import { daysUntil, dueLabel } from '../utils/format'
 import { initials } from '../utils/subscriptions'
 import { birthdayEvent, downloadIcs } from '../utils/ics'
 
-export default function BirthdaysPage() {
+export default function BirthdaysPage({ embedded = false }: { embedded?: boolean }) {
   const { birthdays, birthdaysAvailable } = useVault()
   const [editing, setEditing] = useState<Birthday | null | undefined>(undefined)
 
@@ -23,7 +23,7 @@ export default function BirthdaysPage() {
   const header = (
     <div className="page-head">
       <div>
-        <h1 className="page-title">Anniversaires</h1>
+        {!embedded && <h1 className="page-title">Anniversaires</h1>}
         <p className="muted">{birthdays.length} personne{birthdays.length > 1 ? 's' : ''}</p>
       </div>
       {birthdaysAvailable && birthdays.length > 0 && (

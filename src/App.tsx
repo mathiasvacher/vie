@@ -4,7 +4,8 @@ import { useEffect, useState } from 'react'
 import Icon from './components/icon'
 import SideBar from './components/side-bar'
 import TabBar from './components/tab-bar'
-import QuickAdd from './components/quick-add'
+import QuickAdd, { type Step as AddStep } from './components/quick-add'
+import { go } from './hooks/use-hash-route'
 import Toaster from './components/toaster'
 import { useVault } from './context/vault-context'
 import { isCategory } from './data/categories'
@@ -12,7 +13,6 @@ import { useHashRoute } from './hooks/use-hash-route'
 import { useTheme, type Theme } from './hooks/use-theme'
 import CategoriesPage from './pages/categories-page'
 import CategoryPage from './pages/category-page'
-import DeadlinesPage from './pages/deadlines-page'
 import EditorPage from './pages/editor-page'
 import EntryPage from './pages/entry-page'
 import { ErrorPage, LoadingPage, LoginPage, UnlockPage } from './pages/gate-page'
@@ -20,7 +20,6 @@ import HomePage from './pages/home-page'
 import SearchPage from './pages/search-page'
 import SubscriptionsPage from './pages/subscriptions-page'
 import AgendaPage from './pages/agenda-page'
-import BirthdaysPage from './pages/birthdays-page'
 import ImportPage from './pages/import-page'
 import ContactsPage from './pages/contacts-page'
 import HealthPage from './pages/health-page'
@@ -29,10 +28,12 @@ import OrdersPage from './pages/orders-page'
 import FinancesPage from './pages/finances-page'
 import AccountPage from './pages/account-page'
 import PinnedPage from './pages/pinned-page'
+import TrashPage from './pages/trash-page'
+import EmergencyPage from './pages/emergency-page'
 
 function Main({ theme, toggle }: { theme: Theme; toggle: () => void }) {
-  const { lock } = useVault()
-  const [adding, setAdding] = useState(false)
+  const { lock, accounts } = useVault()
+  const [adding, setAdding] = useState<AddStep | null>(null)
   const parts = useHashRoute()
   const [query, setQuery] = useState('')
   const [section, arg] = parts
@@ -48,15 +49,17 @@ function Main({ theme, toggle }: { theme: Theme; toggle: () => void }) {
   } else if (section === 'rubriques') {
     page = <CategoriesPage />
     active = 'rubriques'
-  } else if (section === 'echeances') {
-    page = <DeadlinesPage />
-    active = 'echeances'
-  } else if (section === 'a-venir') {
-    page = <AgendaPage />
-    active = 'a-venir'
-  } else if (section === 'anniversaires') {
-    page = <BirthdaysPage />
-    active = 'anniversaires'
+  } else if (section === 'a-venir' || section === 'anniversaires' || section === 'echeances') {
+    // Échéances et Anniversaires sont des onglets de « À venir »
+    const slug = section === 'a-venir' ? (arg ?? '') : section
+    page = <AgendaPage key={slug} slug={slug} />
+    active = slug === 'anniversaires' ? 'anniversaires' : slug === 'echeances' ? 'echeances' : 'a-venir'
+  } else if (section === 'urgence') {
+    page = <EmergencyPage />
+    active = 'urgence'
+  } else if (section === 'corbeille') {
+    page = <TrashPage />
+    active = 'corbeille'
   } else if (section === 'importants') {
     page = <PinnedPage />
     active = 'importants'
@@ -99,6 +102,21 @@ function Main({ theme, toggle }: { theme: Theme; toggle: () => void }) {
     active = 'home'
   }
 
+  /** Le + s'adapte à la page : formulaire direct, ou menu complet sur l'accueil */
+  const add = () => {
+    if (active.startsWith('c:')) return go(`/nouveau/${active.slice(2)}`)
+    const byPage: Record<string, AddStep> = {
+      commandes: { k: 'order' },
+      finances: accounts.length ? { k: 'balances' } : { k: 'account' },
+      abonnements: { k: 'sub' },
+      anniversaires: { k: 'birthday' },
+      contacts: { k: 'contact' },
+      sante: { k: 'health', kind: 'appointment' },
+      rubriques: 'docs',
+    }
+    setAdding(byPage[active] ?? 'menu')
+  }
+
   return (
     <div className="shell">
       <SideBar active={active} theme={theme} toggleTheme={toggle} />
@@ -111,7 +129,7 @@ function Main({ theme, toggle }: { theme: Theme; toggle: () => void }) {
             <Icon name="search" />
             <input type="search" placeholder="Rechercher…" autoComplete="off" value={query} onChange={(e) => setQuery(e.target.value)} />
           </label>
-          <button className="btn btn-primary hide-mobile" onClick={() => setAdding(true)}>
+          <button className="btn btn-primary hide-mobile" onClick={add}>
             <Icon name="plus" />
             <span>Ajouter</span>
           </button>
@@ -124,8 +142,8 @@ function Main({ theme, toggle }: { theme: Theme; toggle: () => void }) {
         </header>
         <div className="view">{page}</div>
       </main>
-      <TabBar active={active} onAdd={() => setAdding(true)} />
-      {adding && <QuickAdd onClose={() => setAdding(false)} />}
+      <TabBar active={active} onAdd={add} />
+      {adding && <QuickAdd initial={adding} onClose={() => setAdding(null)} />}
     </div>
   )
 }

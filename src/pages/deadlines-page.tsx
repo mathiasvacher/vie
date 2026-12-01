@@ -15,13 +15,13 @@ function Block({ title, entries }: { title: string; entries: Entry[] }) {
   )
 }
 
-export default function DeadlinesPage() {
+export default function DeadlinesPage({ embedded = false }: { embedded?: boolean }) {
   const { entries } = useVault()
   const all = upcoming(entries, null)
   const pick = (f: (d: number) => boolean) => all.filter((x) => f(x.days)).map((x) => x.entry)
   return (
     <>
-      <h1 className="page-title">Échéances</h1>
+      {!embedded && <h1 className="page-title">Échéances</h1>}
       <p className="muted page-sub">Fins de validité, renouvellements, dates limites : tout ce qui a une date d'échéance.</p>
       {all.length ? (
         <>

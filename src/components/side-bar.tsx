@@ -5,7 +5,7 @@ import Icon from './icon'
 import ThemeSwitcher from './theme-switcher'
 
 export default function SideBar({ active, theme, toggleTheme }: { active: string; theme: Theme; toggleTheme: () => void }) {
-  const { entries, user, lock, signOut } = useVault()
+  const { entries, user, lock, signOut, trash } = useVault()
   const cls = (key: string) => `nav-item${active === key ? ' active' : ''}`
 
   return (
@@ -36,21 +36,17 @@ export default function SideBar({ active, theme, toggleTheme }: { active: string
         </a>
 
         <div className="eyebrow nav-label">Agenda</div>
-        <a className={cls('a-venir')} href="#/a-venir">
+        <a className={`nav-item${['a-venir', 'echeances', 'anniversaires'].includes(active) ? ' active' : ''}`} href="#/a-venir">
           <Icon name="calendar" />
           <span>À venir</span>
-        </a>
-        <a className={cls('echeances')} href="#/echeances">
-          <Icon name="clock" />
-          <span>Échéances</span>
-        </a>
-        <a className={cls('anniversaires')} href="#/anniversaires">
-          <Icon name="cake" />
-          <span>Anniversaires</span>
         </a>
         <a className={cls('sante')} href="#/sante">
           <Icon name="stethoscope" />
           <span>Santé</span>
+        </a>
+        <a className={cls('urgence')} href="#/urgence">
+          <Icon name="sos" />
+          <span>En cas d'urgence</span>
         </a>
 
         <div className="eyebrow nav-label">Argent</div>
@@ -69,6 +65,11 @@ export default function SideBar({ active, theme, toggleTheme }: { active: string
       </nav>
       <div className="sidebar-foot">
         {isDemo ? <span className="pill">Mode démo</span> : <span className="muted small ellipsis">{user?.email}</span>}
+        <a className={cls('corbeille')} href="#/corbeille">
+          <Icon name="trash" />
+          <span>Corbeille</span>
+          <span className="count">{trash.length || ''}</span>
+        </a>
         <a className={cls('reglages')} href="#/reglages">
           <Icon name="settings" />
           <span>Réglages</span>

@@ -10,6 +10,7 @@ import { daysUntil, dueClass, dueLabel, fmtDate, fmtSize, linkSource } from '../
 import { toast } from '../utils/toast'
 import { deadlineEvent, downloadIcs } from '../utils/ics'
 import { usePins } from '../hooks/use-pins'
+import CopyButton from '../components/copy-button'
 
 export default function EntryPage({ id }: { id: string }) {
   const { entries, deleteEntry } = useVault()
@@ -31,10 +32,10 @@ export default function EntryPage({ id }: { id: string }) {
   const due = e.expires ? daysUntil(e.expires) : null
 
   const remove = async () => {
-    if (!confirm(`Supprimer définitivement « ${e.title} » ? Tes fichiers sur Google Drive et iCloud ne sont pas touchés.`)) return
+    if (!confirm(`Mettre « ${e.title} » à la corbeille ? Tu pourras le restaurer pendant 30 jours.`)) return
     try {
       await deleteEntry(e)
-      toast('Document supprimé')
+      toast('Document mis à la corbeille')
       go('/c/' + c.id)
     } catch (err) {
       console.error(err)
@@ -85,9 +86,12 @@ export default function EntryPage({ id }: { id: string }) {
         {e.fields.length > 0 && (
           <dl className="tile fields">
             {e.fields.map((f, i) => (
-              <div key={i}>
+              <div key={i} className="field-copy">
                 <dt>{f.label}</dt>
-                <dd>{f.value}</dd>
+                <dd>
+                  <span>{f.value}</span>
+                  {f.value && <CopyButton value={f.value} label={f.label} />}
+                </dd>
               </div>
             ))}
           </dl>

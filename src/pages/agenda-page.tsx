@@ -1,23 +1,27 @@
-import { useState } from 'react'
 import { AgendaRow } from '../components/agenda-list'
 import { useVault } from '../context/vault-context'
 import { buildAgenda, MONTHS, type AgendaKind } from '../utils/agenda'
 import { daysUntil } from '../utils/format'
 import { birthdayEvent, deadlineEvent, downloadIcs, healthEvent, type IcsEvent } from '../utils/ics'
 import Icon from '../components/icon'
+import { go } from '../hooks/use-hash-route'
+import BirthdaysPage from './birthdays-page'
+import DeadlinesPage from './deadlines-page'
 
-const FILTERS: { k: AgendaKind | 'all'; label: string }[] = [
-  { k: 'all', label: 'Tout' },
-  { k: 'birthday', label: 'Anniversaires' },
-  { k: 'deadline', label: 'Échéances' },
-  { k: 'health', label: 'Santé' },
-  { k: 'payment', label: 'Prélèvements' },
-  { k: 'delivery', label: 'Livraisons' },
+/** Filtres, avec leur adresse (#/a-venir/echeances…) */
+const FILTERS: { k: AgendaKind | 'all'; slug: string; label: string }[] = [
+  { k: 'all', slug: '', label: 'Tout' },
+  { k: 'deadline', slug: 'echeances', label: 'Échéances' },
+  { k: 'birthday', slug: 'anniversaires', label: 'Anniversaires' },
+  { k: 'health', slug: 'sante', label: 'Santé' },
+  { k: 'payment', slug: 'prelevements', label: 'Prélèvements' },
+  { k: 'delivery', slug: 'livraisons', label: 'Livraisons' },
 ]
 
-export default function AgendaPage() {
+export default function AgendaPage({ slug = '' }: { slug?: string }) {
   const { entries, birthdays, subs, health, orders } = useVault()
-  const [filter, setFilter] = useState<AgendaKind | 'all'>('all')
+  const filter = FILTERS.find((f) => f.slug === slug)?.k ?? 'all'
+  const setFilter = (k: AgendaKind | 'all') => go(`/a-venir${FILTERS.find((f) => f.k === k)?.slug ? '/' + FILTERS.find((f) => f.k === k)!.slug : ''}`)
   const all = buildAgenda(entries, birthdays, subs, 365, health, orders)
   const exportAll = () => {
     const evs = [
@@ -66,7 +70,10 @@ export default function AgendaPage() {
         ))}
       </div>
 
-      {late.length > 0 && (
+      {filter === 'birthday' && <BirthdaysPage embedded />}
+      {filter === 'deadline' && <DeadlinesPage embedded />}
+
+      {filter !== 'birthday' && filter !== 'deadline' && late.length > 0 && (
         <section className="section">
           <div className="section-head">
             <h2>Dépassées</h2>
@@ -79,7 +86,7 @@ export default function AgendaPage() {
         </section>
       )}
 
-      {groups.map((g) => (
+      {filter !== 'birthday' && filter !== 'deadline' && groups.map((g) => (
         <section key={g.label} className="section">
           <div className="section-head">
             <h2 className="capitalize">{g.label}</h2>
@@ -92,7 +99,7 @@ export default function AgendaPage() {
         </section>
       ))}
 
-      {!items.length && <p className="muted tile pad section">Rien de prévu pour l'instant.</p>}
+      {filter !== 'birthday' && filter !== 'deadline' && !items.length && <p className="muted tile pad section">Rien de prévu pour l'instant.</p>}
     </>
   )
 }

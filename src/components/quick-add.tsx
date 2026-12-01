@@ -23,7 +23,7 @@ type Form =
   | { k: 'account' }
   | { k: 'balances' }
 
-type Step = 'menu' | 'docs' | Form
+export type Step = 'menu' | 'docs' | Form
 
 interface Choice {
   label: string
@@ -37,9 +37,9 @@ interface Choice {
 }
 
 /** Menu « Ajouter » : choix du type d'élément, puis le formulaire adapté */
-export default function QuickAdd({ onClose }: { onClose: () => void }) {
+export default function QuickAdd({ onClose, initial = 'menu' }: { onClose: () => void; initial?: Step }) {
   const v = useVault()
-  const [step, setStep] = useState<Step>('menu')
+  const [step, setStep] = useState<Step>(initial)
 
   useEffect(() => {
     const onKey = (e: KeyboardEvent) => e.key === 'Escape' && (step === 'menu' ? onClose() : setStep('menu'))

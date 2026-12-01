@@ -1,5 +1,5 @@
 import { createContext, useContext } from 'react'
-import type { Backend } from '../services/backend'
+import type { Backend, Table } from '../services/backend'
 import type {
   Attachment,
   Birthday,
@@ -55,6 +55,9 @@ export interface Vault {
   accounts: Account[]
   /** false si la table des finances n'existe pas encore côté serveur */
   accountsAvailable: boolean
+  trash: TrashItem[]
+  restoreFromTrash(t: TrashItem): Promise<void>
+  purgeFromTrash(t: TrashItem): Promise<void>
   signIn(email: string, password: string): Promise<void>
   signOut(): Promise<void>
   unlock(passphrase: string): Promise<void>
@@ -116,6 +119,14 @@ export interface ImportResult {
   accounts: { added: number; skipped: number }
   birthdays: { added: number; skipped: number }
   subscriptions: { added: number; skipped: number }
+}
+
+/** Élément mis à la corbeille (récupérable 30 jours) */
+export interface TrashItem {
+  table: Table
+  id: string
+  title: string
+  deletedAt: string
 }
 
 export const VaultContext = createContext<Vault | null>(null)

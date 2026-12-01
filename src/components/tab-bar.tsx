@@ -1,7 +1,8 @@
 import Icon from './icon'
 
 export default function TabBar({ active, onAdd }: { active: string; onAdd: () => void }) {
-  const on = (k: string) => (k === active || (k === 'rubriques' && active.startsWith('c:')) ? 'active' : '')
+  const on = (k: string) =>
+    k === active || (k === 'rubriques' && active.startsWith('c:')) || (k === 'a-venir' && ['echeances', 'anniversaires'].includes(active)) ? 'active' : ''
   return (
     <nav className="tabbar">
       <a href="#/rubriques" className={on('rubriques')}>

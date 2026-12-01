@@ -5,6 +5,7 @@ import { useVault } from '../context/vault-context'
 import type { HealthItem, HealthKind } from '../types'
 import { daysUntil, dueClass, dueLabel, fmtDate } from '../utils/format'
 import { downloadIcs, healthEvent } from '../utils/ics'
+import CopyButton from '../components/copy-button'
 
 export default function HealthPage() {
   const { health, healthAvailable, entries } = useVault()
@@ -29,6 +30,10 @@ export default function HealthPage() {
           Rendez-vous, vaccins, traitements · <a className="link" href="#/c/sante">{healthDocs} documents santé</a>
         </p>
       </div>
+      <a className="btn btn-danger-ghost" href="#/urgence">
+        <Icon name="sos" />
+        <span>Urgence</span>
+      </a>
       {healthAvailable && (
         <button className="btn btn-primary" onClick={() => add('appointment')}>
           <Icon name="plus" />
@@ -105,7 +110,10 @@ export default function HealthPage() {
             {infos.map((h) => (
               <div key={h.id} onClick={() => setEditing({ item: h })} className="clickable">
                 <dt>{h.title}</dt>
-                <dd>{h.value || '—'}</dd>
+                <dd>
+                  <span>{h.value || '—'}</span>
+                  {h.value && <CopyButton value={h.value} label={h.title} />}
+                </dd>
               </div>
             ))}
           </dl>
