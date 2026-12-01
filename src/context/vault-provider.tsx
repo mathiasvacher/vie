@@ -563,7 +563,7 @@ export function VaultProvider({ children }: { children: ReactNode }) {
         const res: ImportResult = {
           entries: { added: 0, skipped: 0, updated: 0 },
           failedFiles: [],
-          contacts: { added: 0, skipped: 0 },
+          contacts: { added: 0, skipped: 0, updated: 0 },
           health: { added: 0, skipped: 0, updated: 0 },
           orders: { added: 0, skipped: 0 },
           accounts: { added: 0, skipped: 0 },
@@ -691,13 +691,34 @@ export function VaultProvider({ children }: { children: ReactNode }) {
         }
 
         // Contacts : doublon si même nom
+        // Un contact déjà présent est complété (numéro, email, adresse manquants)
         const newContacts: Contact[] = []
+        const updContacts: Contact[] = []
         if (contactsAvailable) {
           const cKeys = new Set(contacts.map((x) => norm(x.name)))
           for (const p of data.contacts ?? []) {
             onProgress?.('Contacts…')
             if (cKeys.has(norm(p.name))) {
-              res.contacts.skipped++
+              const found = contacts.find((x) => norm(x.name) === norm(p.name))!
+              const next = { ...found }
+              let changed = false
+              const digits = (x: string) => x.replace(/\D/g, '')
+              const newPhones = p.phones.filter((ph) => !next.phones.some((x) => digits(x) === digits(ph)))
+              const newEmails = p.emails.filter((m) => !next.emails.includes(m))
+              if (newPhones.length) next.phones = [...next.phones, ...newPhones]
+              if (newEmails.length) next.emails = [...next.emails, ...newEmails]
+              if (p.address && !next.address) next.address = p.address
+              const fixNotes = p.notes !== undefined && /ajoute/i.test(next.notes) && p.notes !== next.notes
+              if (fixNotes) next.notes = p.notes
+              changed = newPhones.length > 0 || newEmails.length > 0 || next.address !== found.address || fixNotes
+              if (changed) {
+                const { id, created_at, updated_at, ...payload } = next
+                void created_at
+                void updated_at
+                const row = await b.saveRow('contacts', { id, ...(await C.encryptJSON(k, payload)) })
+                updContacts.push({ ...next, updated_at: row.updated_at })
+                res.contacts.updated++
+              } else res.contacts.skipped++
               continue
             }
             const row = await b.saveRow('contacts', { id: crypto.randomUUID(), ...(await C.encryptJSON(k, p)) })
@@ -821,7 +842,8 @@ export function VaultProvider({ children }: { children: ReactNode }) {
 
         const upd = new Map(updated.map((e) => [e.id, e]))
         setEntries((prev) => [...newEntries, ...prev.map((e) => upd.get(e.id) ?? e)].sort(byUpdated))
-        setContacts((prev) => [...newContacts, ...prev])
+        const updC = new Map(updContacts.map((c) => [c.id, c]))
+        setContacts((prev) => [...newContacts, ...prev.map((c) => updC.get(c.id) ?? c)])
         const updH = new Map(updHealth.map((h) => [h.id, h]))
         setHealth((prev) => [...newHealth, ...prev.map((h) => updH.get(h.id) ?? h)])
         setBirthdays((prev) => [...newBdays, ...prev])
