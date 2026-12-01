@@ -29,12 +29,15 @@ export const dueClass = (d: number) => (d < 0 ? 'due-late' : d <= 30 ? 'due-soon
 
 export const plural = (n: number, word: string) => `${n} ${word}${n > 1 ? 's' : ''}`
 
-/** Accepte uniquement les liens Google Drive / Docs */
+/** Accepte uniquement les liens Google Drive / Docs et iCloud Drive */
 export function isDriveUrl(url: string) {
   try {
     const u = new URL(url)
-    return u.protocol === 'https:' && ['drive.google.com', 'docs.google.com'].includes(u.hostname)
+    return u.protocol === 'https:' && ['drive.google.com', 'docs.google.com', 'www.icloud.com', 'icloud.com'].includes(u.hostname)
   } catch {
     return false
   }
 }
+
+/** « iCloud Drive » ou « Google Drive » selon le lien */
+export const linkSource = (url: string) => (/icloud\.com/.test(url) ? 'iCloud Drive' : 'Google Drive')

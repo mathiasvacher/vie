@@ -6,7 +6,7 @@ import { useVault } from '../context/vault-context'
 import { CAT } from '../data/categories'
 import { go } from '../hooks/use-hash-route'
 import type { StoredFile } from '../types'
-import { daysUntil, dueClass, dueLabel, fmtDate, fmtSize } from '../utils/format'
+import { daysUntil, dueClass, dueLabel, fmtDate, fmtSize, linkSource } from '../utils/format'
 import { toast } from '../utils/toast'
 import { deadlineEvent, downloadIcs } from '../utils/ics'
 import { usePins } from '../hooks/use-pins'
@@ -31,7 +31,7 @@ export default function EntryPage({ id }: { id: string }) {
   const due = e.expires ? daysUntil(e.expires) : null
 
   const remove = async () => {
-    if (!confirm(`Supprimer définitivement « ${e.title} » ? Les documents stockés dans l'appli seront supprimés (les fichiers Google Drive ne sont pas touchés).`)) return
+    if (!confirm(`Supprimer définitivement « ${e.title} » ? Les documents stockés dans l'appli seront supprimés (les fichiers Google Drive et iCloud ne sont pas touchés).`)) return
     try {
       await deleteEntry(e)
       toast('Fiche supprimée')
@@ -103,11 +103,12 @@ export default function EntryPage({ id }: { id: string }) {
             <div className="doc-grid">
               {e.files.map((f) => {
                 const ext = (f.kind === 'file' ? f.type : '').split('/')[1] ?? ''
-                const label = f.kind === 'drive' ? 'Google Drive' : ext === 'pdf' ? 'PDF' : f.type.startsWith('image/') ? 'Image' : 'Fichier'
+                const icloud = f.kind === 'drive' && linkSource(f.url) === 'iCloud Drive'
+                const label = f.kind === 'drive' ? linkSource(f.url) : ext === 'pdf' ? 'PDF' : f.type.startsWith('image/') ? 'Image' : 'Fichier'
                 const inner = (
                   <>
-                    <span className={`doc-thumb${f.kind === 'drive' ? ' drive' : ''}`}>
-                      <Icon name={f.kind === 'drive' ? 'drive' : 'file'} size={34} />
+                    <span className={`doc-thumb${icloud ? ' icloud' : f.kind === 'drive' ? ' drive' : ''}`}>
+                      <Icon name={icloud ? 'cloud' : f.kind === 'drive' ? 'drive' : 'file'} size={34} />
                       <span className="doc-count">{label}</span>
                       <span
                         role="button"
@@ -126,7 +127,7 @@ export default function EntryPage({ id }: { id: string }) {
                     </span>
                     <span className="doc-info">
                       <span className="doc-title">{f.name}</span>
-                      <span className="doc-meta">{f.kind === 'file' ? `Chiffré · ${fmtSize(f.size)}` : 'Ouvrir dans Drive'}</span>
+                      <span className="doc-meta">{f.kind === 'file' ? `Chiffré · ${fmtSize(f.size)}` : `Ouvrir dans ${icloud ? 'iCloud' : 'Drive'}`}</span>
                     </span>
                   </>
                 )

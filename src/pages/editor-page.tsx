@@ -4,7 +4,7 @@ import { useVault } from '../context/vault-context'
 import { CATEGORIES, isCategory } from '../data/categories'
 import { go } from '../hooks/use-hash-route'
 import type { Attachment, CategoryId, Field } from '../types'
-import { fmtSize, isDriveUrl } from '../utils/format'
+import { fmtSize, isDriveUrl, linkSource } from '../utils/format'
 import { toast } from '../utils/toast'
 
 export default function EditorPage({ id, presetCat }: { id?: string; presetCat?: string }) {
@@ -33,9 +33,9 @@ export default function EditorPage({ id, presetCat }: { id?: string; presetCat?:
 
   const addDrive = () => {
     const url = driveUrl.trim()
-    if (!isDriveUrl(url)) return setErr('Colle un lien Google Drive (https://drive.google.com/… ou docs.google.com/…).')
+    if (!isDriveUrl(url)) return setErr('Colle un lien Google Drive (drive.google.com…) ou iCloud (www.icloud.com/iclouddrive/…).')
     setErr('')
-    setKept((k) => [...k, { kind: 'drive', id: crypto.randomUUID(), url, name: driveName.trim() || 'Document Drive' }])
+    setKept((k) => [...k, { kind: 'drive', id: crypto.randomUUID(), url, name: driveName.trim() || `Document ${linkSource(url)}` }])
     setDriveName('')
     setDriveUrl('')
   }
@@ -149,7 +149,7 @@ export default function EditorPage({ id, presetCat }: { id?: string; presetCat?:
             <div key={f.id} className="file-chip">
               <Icon name={f.kind === 'drive' ? 'drive' : 'file'} />
               <span className="ellipsis">{f.name}</span>
-              <span className="muted small">{f.kind === 'drive' ? 'Google Drive' : fmtSize(f.size)}</span>
+              <span className="muted small">{f.kind === 'drive' ? linkSource(f.url) : fmtSize(f.size)}</span>
               <button type="button" className="btn btn-ghost icon-btn" aria-label="Retirer" onClick={() => setKept((k) => k.filter((x) => x.id !== f.id))}>
                 <Icon name="x" />
               </button>
@@ -168,12 +168,16 @@ export default function EditorPage({ id, presetCat }: { id?: string; presetCat?:
 
           <div className="drive-add">
             <p className="small">
-              <strong>Lier un fichier Google Drive</strong>
-              <span className="muted"> · dans Drive : clic droit → Partager → Copier le lien (laisse l'accès « Restreint »)</span>
+              <strong>Lier un fichier Google Drive ou iCloud</strong>
+              <span className="muted">
+                {' '}
+                · Drive : clic droit → Partager → Copier le lien (accès « Restreint ») · iCloud : clic droit → Partager → Collaborer → « Seules les
+                personnes invitées » → Copier le lien
+              </span>
             </p>
             <div className="drive-row">
               <input placeholder="Nom (ex. Bail 2024)" value={driveName} onChange={(e) => setDriveName(e.target.value)} />
-              <input type="url" placeholder="https://drive.google.com/…" value={driveUrl} onChange={(e) => setDriveUrl(e.target.value)} />
+              <input type="url" placeholder="https://drive.google.com/… ou https://www.icloud.com/…" value={driveUrl} onChange={(e) => setDriveUrl(e.target.value)} />
               <button type="button" className="btn" onClick={addDrive} disabled={!driveUrl.trim()}>
                 <Icon name="drive" />
                 <span>Lier</span>
