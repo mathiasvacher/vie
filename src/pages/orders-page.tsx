@@ -17,6 +17,9 @@ const SECTIONS: { status: OrderStatus[]; title: string; hint: string }[] = [
 export default function OrdersPage() {
   const { orders, ordersAvailable, saveOrder } = useVault()
   const [editing, setEditing] = useState<Order | null | undefined>(undefined)
+  const [viewingId, setViewingId] = useState<string | null>(null)
+  const setViewing = (o: Order | null) => setViewingId(o?.id ?? null)
+  const viewing = orders.find((o) => o.id === viewingId) ?? null
   const [showArchive, setShowArchive] = useState(false)
   // Sections repliées, mémorisées sur l'appareil
   const [folded, setFolded] = useState<string[]>(() => JSON.parse(localStorage.getItem('vie-orders-folded') || '[]'))
@@ -75,55 +78,41 @@ export default function OrdersPage() {
       </>
     )
 
+  const etaText = (o: Order) => {
+    if (o.status !== 'ordered' || !o.eta) return null
+    const d = daysUntil(o.eta)
+    const when = new Date(o.eta + 'T12:00').toLocaleDateString('fr-FR', { weekday: 'short', day: 'numeric', month: 'short' })
+    const txt = d < 0 ? `En retard de ${-d} j (prévue le ${when})` : d === 0 ? "Livraison aujourd'hui" : d === 1 ? 'Livraison demain' : `Livraison le ${when} · dans ${d} j`
+    return { txt, late: d < 0 }
+  }
+
+  /** Carte compacte : vendeur, montant, état, livraison — et 3 boutons */
   const card = (o: Order) => {
     const st = STATUS[o.status]
-    const doneCount = o.items.filter((i) => i.done).length
+    const eta = etaText(o)
     return (
       <article key={o.id} className="tile order-card" style={{ '--cat': st.color } as React.CSSProperties}>
-        <button className="order-head" onClick={() => setEditing(o)} aria-label={`Modifier ${o.merchant}`}>
+        <div className="order-head">
           <span className="meta">
             <b>{o.merchant}</b>
-            <span className="muted small">
-              {[o.account, o.items.length > 1 && `${doneCount}/${o.items.length} cochés`, o.date && new Date(o.date + 'T12:00').toLocaleDateString('fr-FR')]
-                .filter(Boolean)
-                .join(' · ') || ' '}
-            </span>
+            <span className="muted small">{[st.label, o.account].filter(Boolean).join(' · ')}</span>
           </span>
           <span className="order-amount num">{orderTotal(o) ? euro(orderTotal(o)) : '—'}</span>
-        </button>
-        {o.items.length > 0 && (
-          <ul className="order-items">
-            {o.items.map((it, i) => (
-              <li key={i}>
-                <button className={`check${it.done ? ' on' : ''}`} onClick={() => toggleItem(o, i)} aria-pressed={it.done} aria-label={`Cocher ${it.name}`}>
-                  {it.done && <Icon name="check" size={14} />}
-                </button>
-                <span className={it.done ? 'struck' : ''}>{it.name}</span>
-                {it.amount != null && <span className="muted small num">{euro(it.amount)}</span>}
-              </li>
-            ))}
-          </ul>
-        )}
-        {o.status === 'ordered' && o.eta && (
-          <p className={`small eta ${daysUntil(o.eta) < 0 ? 'late' : ''}`}>
-            <Icon name="box" size={14} />{' '}
-            {(() => {
-              const d = daysUntil(o.eta)
-              const when = new Date(o.eta + 'T12:00').toLocaleDateString('fr-FR', { weekday: 'short', day: 'numeric', month: 'short' })
-              return d < 0 ? `Livraison prévue le ${when} : en retard de ${-d} j` : d === 0 ? "Livraison prévue aujourd'hui" : d === 1 ? 'Livraison prévue demain' : `Livraison prévue ${when} (dans ${d} j)`
-            })()}
+        </div>
+        {eta && (
+          <p className={`small eta ${eta.late ? 'late' : ''}`}>
+            <Icon name="box" size={14} /> {eta.txt}
           </p>
         )}
-        {o.notes && <p className="muted small">{o.notes}</p>}
         <div className="order-actions">
-          <span className="status-pill">{st.label}</span>
-          {o.tracking && (
-            <a className="btn btn-ghost icon-btn" href={o.tracking} target="_blank" rel="noopener noreferrer" aria-label="Suivre le colis">
-              <Icon name="external" size={16} />
-            </a>
-          )}
-          {st.next.map((n) => (
-            <button key={n.to} className="btn" onClick={() => save(o, { status: n.to }, `${o.merchant} : ${STATUS[n.to].label.toLowerCase()}`)}>
+          <button className="btn" onClick={() => setViewing(o)}>
+            Voir
+          </button>
+          <button className="btn" onClick={() => setEditing(o)}>
+            Modifier
+          </button>
+          {st.next.slice(0, 1).map((n) => (
+            <button key={n.to} className="btn btn-primary" onClick={() => save(o, { status: n.to }, `${o.merchant} : ${STATUS[n.to].label.toLowerCase()}`)}>
               {n.label}
             </button>
           ))}
@@ -190,6 +179,70 @@ export default function OrdersPage() {
           </button>
           {showArchive && <div className="order-grid section">{archive.map(card)}</div>}
         </section>
+      )}
+
+      {viewing && (
+        <div className="scrim" onClick={(e) => e.target === e.currentTarget && setViewing(null)}>
+          <div className="sheet" role="dialog" aria-modal="true" aria-label={viewing.merchant} style={{ '--cat': STATUS[viewing.status].color } as React.CSSProperties}>
+            <div className="grab" />
+            <div className="order-head">
+              <span className="meta">
+                <h3>{viewing.merchant}</h3>
+                <span className="muted small">{[viewing.account, viewing.date && `commandée le ${new Date(viewing.date + 'T12:00').toLocaleDateString('fr-FR')}`].filter(Boolean).join(' · ')}</span>
+              </span>
+              <span className="order-amount num">{orderTotal(viewing) ? euro(orderTotal(viewing)) : '—'}</span>
+            </div>
+            <span className="status-pill">{STATUS[viewing.status].label}</span>
+            {etaText(viewing) && (
+              <p className={`small eta ${etaText(viewing)!.late ? 'late' : ''}`}>
+                <Icon name="box" size={14} /> {etaText(viewing)!.txt}
+              </p>
+            )}
+            {viewing.items.length > 0 ? (
+              <ul className="order-items">
+                {viewing.items.map((it, i) => (
+                  <li key={i}>
+                    <button className={`check${it.done ? ' on' : ''}`} onClick={() => toggleItem(viewing, i)} aria-pressed={it.done} aria-label={`Cocher ${it.name}`}>
+                      {it.done && <Icon name="check" size={14} />}
+                    </button>
+                    <span className={it.done ? 'struck' : ''}>{it.name}</span>
+                    {it.amount != null && <span className="muted small num">{euro(it.amount)}</span>}
+                  </li>
+                ))}
+              </ul>
+            ) : (
+              <p className="muted small">Aucun article détaillé.</p>
+            )}
+            {viewing.notes && <p className="muted small">{viewing.notes}</p>}
+            {viewing.tracking && (
+              <a className="btn align-start" href={viewing.tracking} target="_blank" rel="noopener noreferrer">
+                <Icon name="external" size={16} />
+                <span>Suivre le colis</span>
+              </a>
+            )}
+            <div className="actions">
+              {STATUS[viewing.status].next.map((n) => (
+                <button key={n.to} className="btn btn-primary" onClick={() => save(viewing, { status: n.to }, `${viewing.merchant} : ${STATUS[n.to].label.toLowerCase()}`)}>
+                  {n.label}
+                </button>
+              ))}
+            </div>
+            <div className="actions">
+              <button
+                className="btn"
+                onClick={() => {
+                  setEditing(viewing)
+                  setViewing(null)
+                }}
+              >
+                Modifier
+              </button>
+              <button className="btn" onClick={() => setViewing(null)}>
+                Fermer
+              </button>
+            </div>
+          </div>
+        </div>
       )}
 
       {editing !== undefined && <OrderSheet key={editing?.id ?? 'new'} order={editing} onClose={() => setEditing(undefined)} />}

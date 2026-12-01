@@ -348,3 +348,8 @@
   h2 { display: flex; align-items: center; gap: 6px; }
 }
 .fold-arrow { display: inline-flex; color: var(--grey-text); transform: rotate(180deg); transition: transform .15s ease; &.open { transform: rotate(270deg); } }
+.order-card .order-head { cursor: default; }
+.order-actions { .btn { flex: 1; } }
+.sheet .order-head h3 { font-size: 20px; }
+.sheet .status-pill { align-self: flex-start; font-size: 12px; font-weight: 700; padding: 4px 10px; border-radius: 99px;
+  color: var(--cat); background: color-mix(in srgb, var(--cat) 13%, transparent); }
