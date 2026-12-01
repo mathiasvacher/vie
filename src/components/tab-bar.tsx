@@ -1,6 +1,6 @@
 import Icon from './icon'
 
-export default function TabBar({ active }: { active: string }) {
+export default function TabBar({ active, onAdd }: { active: string; onAdd: () => void }) {
   const on = (k: string) => (k === active || (k === 'rubriques' && active.startsWith('c:')) ? 'active' : '')
   return (
     <nav className="tabbar">
@@ -12,9 +12,9 @@ export default function TabBar({ active }: { active: string }) {
         <Icon name="grid" />
         <span>Documents</span>
       </a>
-      <a href="#/nouveau" className="tab-add" aria-label="Nouvelle fiche">
+      <button className="tab-add" onClick={onAdd} aria-label="Ajouter">
         <Icon name="plus" size={24} />
-      </a>
+      </button>
       <a href="#/a-venir" className={on('a-venir')}>
         <Icon name="calendar" />
         <span>À venir</span>

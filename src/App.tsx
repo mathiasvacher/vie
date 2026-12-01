@@ -4,6 +4,7 @@ import { useEffect, useState } from 'react'
 import Icon from './components/icon'
 import SideBar from './components/side-bar'
 import TabBar from './components/tab-bar'
+import QuickAdd from './components/quick-add'
 import Toaster from './components/toaster'
 import { useVault } from './context/vault-context'
 import { isCategory } from './data/categories'
@@ -31,6 +32,7 @@ import PinnedPage from './pages/pinned-page'
 
 function Main({ theme, toggle }: { theme: Theme; toggle: () => void }) {
   const { lock } = useVault()
+  const [adding, setAdding] = useState(false)
   const parts = useHashRoute()
   const [query, setQuery] = useState('')
   const [section, arg] = parts
@@ -106,10 +108,10 @@ function Main({ theme, toggle }: { theme: Theme; toggle: () => void }) {
             <Icon name="search" />
             <input type="search" placeholder="Rechercher une fiche, un document…" autoComplete="off" value={query} onChange={(e) => setQuery(e.target.value)} />
           </label>
-          <a className="btn btn-primary hide-mobile" href="#/nouveau">
+          <button className="btn btn-primary hide-mobile" onClick={() => setAdding(true)}>
             <Icon name="plus" />
-            <span>Nouvelle fiche</span>
-          </a>
+            <span>Ajouter</span>
+          </button>
           <a className="btn icon-btn only-mobile" href="#/reglages" aria-label="Réglages">
             <Icon name="settings" />
           </a>
@@ -119,7 +121,8 @@ function Main({ theme, toggle }: { theme: Theme; toggle: () => void }) {
         </header>
         <div className="view">{page}</div>
       </main>
-      <TabBar active={active} />
+      <TabBar active={active} onAdd={() => setAdding(true)} />
+      {adding && <QuickAdd onClose={() => setAdding(false)} />}
     </div>
   )
 }

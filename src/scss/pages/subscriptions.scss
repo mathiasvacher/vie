@@ -323,3 +323,20 @@
 }
 .pinned-wrap { position: relative; .pinned-card { width: 100%; height: 100%; } .unpin { position: absolute; top: 6px; right: 6px; } }
 .doc-thumb.icloud { color: #3693f3; background: color-mix(in srgb, #3693f3 10%, var(--background-color-soft)); }
+
+/* ---------- menu « Ajouter » ---------- */
+.quick-add h3 { margin-bottom: 2px; }
+.qa-grid { display: grid; grid-template-columns: repeat(2, 1fr); gap: 8px;
+  @media (min-width: 761px) { grid-template-columns: repeat(3, 1fr); }
+  &.cats { grid-template-columns: repeat(3, 1fr); }
+}
+.qa-item { display: flex; flex-direction: column; align-items: flex-start; gap: 4px; padding: 12px; text-align: left; font: inherit; color: inherit; cursor: pointer;
+  b { font-size: 14px; }
+  .small { font-size: 12px; line-height: 1.3; }
+  .cat-icon { width: 34px; height: 34px; margin-bottom: 2px; }
+  &:active { transform: scale(.97); }
+  &:hover { border-color: color-mix(in srgb, var(--cat) 50%, var(--line-color)); }
+}
+.qa-cats .qa-item { align-items: center; text-align: center; }
+.qa-head { display: flex; align-items: center; gap: 4px; h3 { margin: 0; font-size: 18px; } }
+.tabbar .tab-add { border: 0; cursor: pointer; display: flex; align-items: center; justify-content: center; }
