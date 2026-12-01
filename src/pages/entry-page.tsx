@@ -9,10 +9,12 @@ import type { StoredFile } from '../types'
 import { daysUntil, dueClass, dueLabel, fmtDate, fmtSize } from '../utils/format'
 import { toast } from '../utils/toast'
 import { deadlineEvent, downloadIcs } from '../utils/ics'
+import { usePins } from '../hooks/use-pins'
 
 export default function EntryPage({ id }: { id: string }) {
   const { entries, deleteEntry } = useVault()
   const [open, setOpen] = useState<StoredFile | null>(null)
+  const { togglePin } = usePins()
   const e = entries.find((x) => x.id === id)
 
   if (!e)
@@ -107,6 +109,20 @@ export default function EntryPage({ id }: { id: string }) {
                     <span className={`doc-thumb${f.kind === 'drive' ? ' drive' : ''}`}>
                       <Icon name={f.kind === 'drive' ? 'drive' : 'file'} size={34} />
                       <span className="doc-count">{label}</span>
+                      <span
+                        role="button"
+                        tabIndex={0}
+                        className={`pin-btn${f.pinned ? ' on' : ''}`}
+                        aria-label={f.pinned ? 'Retirer des documents importants' : 'Ajouter aux documents importants'}
+                        title={f.pinned ? 'Retirer des documents importants' : 'Ajouter aux documents importants'}
+                        onClick={(ev) => {
+                          ev.preventDefault()
+                          ev.stopPropagation()
+                          togglePin(e, f.id)
+                        }}
+                      >
+                        <Icon name="star" size={16} />
+                      </span>
                     </span>
                     <span className="doc-info">
                       <span className="doc-title">{f.name}</span>

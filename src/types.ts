@@ -12,6 +12,8 @@ export interface StoredFile {
   size: number
   /** mots-clés du document (pour la recherche) */
   keywords?: string[]
+  /** épinglé dans « Documents importants » */
+  pinned?: boolean
 }
 
 /** Document laissé sur Google Drive, référencé par lien */
@@ -22,6 +24,8 @@ export interface DriveLink {
   name: string
   /** mots-clés du document (pour la recherche) */
   keywords?: string[]
+  /** épinglé dans « Documents importants » */
+  pinned?: boolean
 }
 
 export type Attachment = StoredFile | DriveLink

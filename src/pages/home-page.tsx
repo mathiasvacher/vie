@@ -5,6 +5,7 @@ import BirthdayWidget from '../components/home/birthday-widget'
 import HomeTiles from '../components/home/home-tiles'
 import TodayWidget from '../components/home/today-widget'
 import TodoWidget from '../components/home/todo-widget'
+import PinnedWidget from '../components/pinned/pinned-widget'
 import SubsTile from '../components/subscriptions/subs-tile'
 import { useVault } from '../context/vault-context'
 import { buildAgenda } from '../utils/agenda'
@@ -25,6 +26,10 @@ export default function HomePage() {
 
       <div className="section">
         <TodayWidget />
+      </div>
+
+      <div className="section">
+        <PinnedWidget />
       </div>
 
       <section className="section">

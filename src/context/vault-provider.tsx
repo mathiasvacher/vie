@@ -566,9 +566,10 @@ export function VaultProvider({ children }: { children: ReactNode }) {
                   : next.files.findIndex((x) => x.id === f.id)
               if (i >= 0) {
                 const cur2 = next.files[i]
-                const kw = f.keywords ?? []
-                if (cur2.name !== f.name || JSON.stringify(cur2.keywords ?? []) !== JSON.stringify(kw)) {
-                  next.files[i] = { ...cur2, name: f.name, keywords: kw }
+                const kw = f.keywords ?? cur2.keywords ?? []
+                const pin = f.pinned ?? cur2.pinned
+                if (cur2.name !== f.name || JSON.stringify(cur2.keywords ?? []) !== JSON.stringify(kw) || !!cur2.pinned !== !!pin) {
+                  next.files[i] = { ...cur2, name: f.name, keywords: kw, pinned: pin }
                   changed = true
                 }
               } else if (f.kind !== 'upload') {

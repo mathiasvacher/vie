@@ -27,6 +27,10 @@ export default function SideBar({ active, theme, toggleTheme }: { active: string
           <Icon name="cake" />
           <span>Anniversaires</span>
         </a>
+        <a className={cls('importants')} href="#/importants">
+          <Icon name="star" />
+          <span>Documents importants</span>
+        </a>
         <a className={`nav-item${active === 'rubriques' || active.startsWith('c:') ? ' active' : ''}`} href="#/rubriques">
           <Icon name="file" />
           <span>Documents</span>

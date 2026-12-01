@@ -91,6 +91,7 @@ export interface ImportUpload {
   /** nom donné lors d'un import précédent (pour retrouver le fichier déjà envoyé) */
   origName?: string
   keywords?: string[]
+  pinned?: boolean
 }
 
 export interface ImportFile {

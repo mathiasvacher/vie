@@ -79,7 +79,7 @@ export default function ContactsPage() {
                     ))}
                     {c.address && (
                       <a className="chip-link" href={maps(c.address)} target="_blank" rel="noopener noreferrer">
-                        <Icon name="pin" size={15} /> {c.address}
+                        <Icon name="location" size={15} /> {c.address}
                       </a>
                     )}
                   </div>
