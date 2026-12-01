@@ -13,6 +13,10 @@ export interface IcsEvent {
   description?: string
   location?: string
   yearly?: boolean
+  /** répétition chaque mois, le jour de `date` */
+  monthly?: boolean
+  /** lien ouvert depuis le Calendrier */
+  url?: string
   /** rappels en minutes avant le début (journée entière : avant minuit) */
   alarms?: number[]
 }
@@ -45,6 +49,8 @@ export function buildIcs(events: IcsEvent[]) {
       lines.push(`DTSTART;VALUE=DATE:${d8(e.date)}`, `DTEND;VALUE=DATE:${addDays(e.date, 1)}`, 'TRANSP:TRANSPARENT')
     }
     if (e.yearly) lines.push('RRULE:FREQ=YEARLY')
+    if (e.monthly) lines.push('RRULE:FREQ=MONTHLY')
+    if (e.url) lines.push(`URL:${e.url}`)
     if (e.description) lines.push(`DESCRIPTION:${esc(e.description)}`)
     if (e.location) lines.push(`LOCATION:${esc(e.location)}`)
     for (const a of e.alarms ?? []) {
@@ -107,4 +113,22 @@ export function healthEvent(h: HealthItem): IcsEvent | null {
   if (h.kind === 'vaccine' && h.next)
     return { uid: 'vaccin-' + h.id, title: `💉 Rappel ${h.title}`, date: h.next, description: h.notes || '', alarms: [30 * DAY - 9 * 60, -9 * 60] }
   return null
+}
+
+/** Rappel mensuel « mettre à jour mes soldes » : le `day` de chaque mois à 19 h */
+export function balancesReminder(day = 1): IcsEvent {
+  const d = new Date()
+  const start = new Date(d.getFullYear(), d.getMonth() + (d.getDate() > day ? 1 : 0), day)
+  const iso = `${start.getFullYear()}-${String(start.getMonth() + 1).padStart(2, '0')}-${String(start.getDate()).padStart(2, '0')}`
+  return {
+    uid: 'rappel-soldes',
+    title: '💶 Mettre à jour mes soldes',
+    date: iso,
+    time: '19:00',
+    durationMin: 10,
+    monthly: true,
+    url: 'https://vie.mathiasvacher.fr/#/finances',
+    description: 'Ouvre Vie → Comptes → Mettre à jour, et saisis le solde de chaque compte.\nhttps://vie.mathiasvacher.fr/#/finances',
+    alarms: [0],
+  }
 }

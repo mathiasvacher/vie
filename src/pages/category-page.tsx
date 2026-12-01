@@ -26,7 +26,7 @@ export default function CategoryPage({ cat }: { cat: CategoryId }) {
         <CatIcon id={cat} large />
         <div>
           <h1 className="page-title">{c.label}</h1>
-          <p className="muted">{plural(all.length, 'fiche')}</p>
+          <p className="muted">{plural(all.length, 'document')}</p>
         </div>
         <a className="btn" href={`#/nouveau/${cat}`}>
           <Icon name="plus" />
@@ -58,7 +58,7 @@ export default function CategoryPage({ cat }: { cat: CategoryId }) {
           </section>
         ))
       ) : (
-        <EmptyState text="Aucune fiche dans cette rubrique." cat={cat} />
+        <EmptyState text="Aucun document dans cette rubrique." cat={cat} />
       )}
     </>
   )

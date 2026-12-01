@@ -17,6 +17,7 @@ import * as C from '../services/crypto'
 import type { Theme } from '../hooks/use-theme'
 import { toast } from '../utils/toast'
 import { lastTiming } from '../utils/timing'
+import { balancesReminder, downloadIcs } from '../utils/ics'
 import { clearKey, setStayUnlocked, stayUnlocked } from '../services/keystore'
 
 type Step = 'idle' | 'pass' | 'create' | 'confirm'
@@ -180,29 +181,6 @@ export default function SettingsPage({ theme, toggleTheme }: { theme: Theme; tog
         </div>
       </section>
 
-      {(() => {
-        const t = lastTiming()
-        if (!t) return null
-        const entries = Object.entries(t.marks).sort((a, b) => a[1] - b[1])
-        return (
-          <section className="section">
-            <div className="section-head">
-              <h2>Dernier déverrouillage</h2>
-              <span className="muted small">{new Date(t.at).toLocaleString('fr-FR')}</span>
-            </div>
-            <dl className="tile fields">
-              {entries.map(([k, v], i) => (
-                <div key={k}>
-                  <dt>{k}</dt>
-                  <dd>
-                    {(v / 1000).toFixed(1)} s{i > 0 ? ` (+${((v - entries[i - 1][1]) / 1000).toFixed(1)} s)` : ''}
-                  </dd>
-                </div>
-              ))}
-            </dl>
-          </section>
-        )
-      })()}
 
       <section className="section">
         <div className="section-head">
@@ -236,30 +214,12 @@ export default function SettingsPage({ theme, toggleTheme }: { theme: Theme; tog
               <b>Rester déverrouillé sur cet appareil</b>
               <br />
               <span className="muted small">
-                Plus besoin de Face ID ni de phrase secrète à chaque ouverture. La clé reste uniquement sur cet appareil, sous une
-                forme qui ne peut pas être copiée. Le bouton « Verrouiller » referme le coffre.
+                Plus besoin de Face ID ni de phrase secrète à chaque ouverture. Le bouton « Verrouiller » referme le coffre.
               </span>
             </span>
           </label>
           {!stay && <p className="muted small">Verrouillage automatique après {AUTO_LOCK_MINUTES} minutes d'inactivité.</p>}
-          {(() => {
-            const c = cacheStatus()
-            return (
-              <p className="muted small">
-                Cache chiffré sur cet appareil :{' '}
-                {!c
-                  ? 'pas encore enregistré'
-                  : c.ok
-                    ? `${c.sizeKb} Ko, mis à jour le ${new Date(c.at).toLocaleString('fr-FR')}`
-                    : `échec de l'enregistrement (${c.error ?? 'erreur inconnue'})`}
-              </p>
-            )
-          })()}
           <div className="row">
-            <a className="btn" href="#/importer">
-              <Icon name="upload" />
-              <span>Importer des données</span>
-            </a>
             <button className="btn" onClick={lock}>
               <Icon name="lock" />
               <span>Verrouiller</span>
@@ -273,6 +233,71 @@ export default function SettingsPage({ theme, toggleTheme }: { theme: Theme; tog
           </div>
         </div>
       </section>
+
+      <section className="section">
+        <div className="section-head">
+          <h2>Rappels dans ton calendrier</h2>
+        </div>
+        <div className="tile pad stack">
+          <p className="muted small">Ces rappels s'ajoutent au Calendrier de ton iPhone ou de ton Mac, avec une notification.</p>
+          <div className="row">
+            <button className="btn" onClick={() => downloadIcs('rappel-soldes', [balancesReminder(1)])}>
+              <Icon name="wallet" />
+              <span>Mettre à jour mes soldes (le 1er du mois)</span>
+            </button>
+            <a className="btn" href="#/a-venir">
+              <Icon name="calendar" />
+              <span>Échéances et anniversaires</span>
+            </a>
+          </div>
+        </div>
+      </section>
+
+      <details className="section advanced">
+        <summary>Avancé</summary>
+        <div className="tile pad stack">
+          <a className="btn align-start" href="#/importer">
+            <Icon name="upload" />
+            <span>Importer des données (fichier .json)</span>
+          </a>
+          {(() => {
+            const c = cacheStatus()
+            return (
+              <p className="muted small">
+                Données gardées sur cet appareil (chiffrées) :{' '}
+                {!c
+                  ? 'pas encore enregistrées'
+                  : c.ok
+                    ? `${c.sizeKb} Ko, mises à jour le ${new Date(c.at).toLocaleString('fr-FR')}`
+                    : `échec de l'enregistrement (${c.error ?? 'erreur inconnue'})`}
+              </p>
+            )
+          })()}
+        </div>
+      {(() => {
+        const t = lastTiming()
+        if (!t) return null
+        const entries = Object.entries(t.marks).sort((a, b) => a[1] - b[1])
+        return (
+          <section>
+            <div className="section-head">
+              <h2>Dernier déverrouillage</h2>
+              <span className="muted small">{new Date(t.at).toLocaleString('fr-FR')}</span>
+            </div>
+            <dl className="tile fields">
+              {entries.map(([k, v], i) => (
+                <div key={k}>
+                  <dt>{k}</dt>
+                  <dd>
+                    {(v / 1000).toFixed(1)} s{i > 0 ? ` (+${((v - entries[i - 1][1]) / 1000).toFixed(1)} s)` : ''}
+                  </dd>
+                </div>
+              ))}
+            </dl>
+          </section>
+        )
+      })()}
+      </details>
     </>
   )
 }

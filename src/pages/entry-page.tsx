@@ -20,7 +20,7 @@ export default function EntryPage({ id }: { id: string }) {
   if (!e)
     return (
       <>
-        <p className="muted">Fiche introuvable.</p>
+        <p className="muted">Document introuvable.</p>
         <a href="#/" className="link">
           Retour
         </a>
@@ -31,10 +31,10 @@ export default function EntryPage({ id }: { id: string }) {
   const due = e.expires ? daysUntil(e.expires) : null
 
   const remove = async () => {
-    if (!confirm(`Supprimer définitivement « ${e.title} » ? Les documents stockés dans l'appli seront supprimés (les fichiers Google Drive et iCloud ne sont pas touchés).`)) return
+    if (!confirm(`Supprimer définitivement « ${e.title} » ? Tes fichiers sur Google Drive et iCloud ne sont pas touchés.`)) return
     try {
       await deleteEntry(e)
-      toast('Fiche supprimée')
+      toast('Document supprimé')
       go('/c/' + c.id)
     } catch (err) {
       console.error(err)
@@ -98,7 +98,7 @@ export default function EntryPage({ id }: { id: string }) {
         {e.files.length > 0 && (
           <section className="section">
             <div className="section-head">
-              <h2>Documents</h2>
+              <h2>Fichiers</h2>
             </div>
             <div className="doc-grid">
               {e.files.map((f) => {

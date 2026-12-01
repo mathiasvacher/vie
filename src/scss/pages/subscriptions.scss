@@ -340,3 +340,8 @@
 .qa-cats .qa-item { align-items: center; text-align: center; }
 .qa-head { display: flex; align-items: center; gap: 4px; h3 { margin: 0; font-size: 18px; } }
 .tabbar .tab-add { border: 0; cursor: pointer; display: flex; align-items: center; justify-content: center; }
+.home-btn.on { color: var(--accent); border-color: color-mix(in srgb, var(--accent) 50%, var(--line-color)); }
+.nav .nav-label { padding-top: 14px; }
+.advanced { > summary { cursor: pointer; font-weight: 650; font-size: 16px; padding: 4px 0 10px; color: var(--grey-text); }
+  > .tile, > section { margin-top: 10px; }
+}

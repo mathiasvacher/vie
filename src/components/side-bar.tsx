@@ -19,48 +19,53 @@ export default function SideBar({ active, theme, toggleTheme }: { active: string
           <Icon name="home" />
           <span>Accueil</span>
         </a>
-        <a className={cls('a-venir')} href="#/a-venir">
-          <Icon name="calendar" />
-          <span>À venir</span>
-        </a>
-        <a className={cls('anniversaires')} href="#/anniversaires">
-          <Icon name="cake" />
-          <span>Anniversaires</span>
-        </a>
-        <a className={cls('importants')} href="#/importants">
-          <Icon name="star" />
-          <span>Documents importants</span>
-        </a>
+
+        <div className="eyebrow nav-label">Papiers</div>
         <a className={`nav-item${active === 'rubriques' || active.startsWith('c:') ? ' active' : ''}`} href="#/rubriques">
           <Icon name="file" />
           <span>Documents</span>
           <span className="count">{entries.length || ''}</span>
         </a>
-        <a className={cls('finances')} href="#/finances">
-          <Icon name="wallet" />
-          <span>Finances</span>
-        </a>
-        <a className={cls('commandes')} href="#/commandes">
-          <Icon name="box" />
-          <span>Commandes</span>
-        </a>
-        <a className={cls('sante')} href="#/sante">
-          <Icon name="stethoscope" />
-          <span>Suivi médical</span>
+        <a className={cls('importants')} href="#/importants">
+          <Icon name="star" />
+          <span>Importants</span>
         </a>
         <a className={cls('contacts')} href="#/contacts">
           <Icon name="users" />
-          <span>Contacts utiles</span>
+          <span>Contacts</span>
+        </a>
+
+        <div className="eyebrow nav-label">Agenda</div>
+        <a className={cls('a-venir')} href="#/a-venir">
+          <Icon name="calendar" />
+          <span>À venir</span>
         </a>
         <a className={cls('echeances')} href="#/echeances">
           <Icon name="clock" />
           <span>Échéances</span>
         </a>
+        <a className={cls('anniversaires')} href="#/anniversaires">
+          <Icon name="cake" />
+          <span>Anniversaires</span>
+        </a>
+        <a className={cls('sante')} href="#/sante">
+          <Icon name="stethoscope" />
+          <span>Santé</span>
+        </a>
+
+        <div className="eyebrow nav-label">Argent</div>
+        <a className={cls('finances')} href="#/finances">
+          <Icon name="wallet" />
+          <span>Comptes</span>
+        </a>
         <a className={cls('abonnements')} href="#/abonnements">
           <Icon name="abonnements" />
           <span>Abonnements</span>
         </a>
-
+        <a className={cls('commandes')} href="#/commandes">
+          <Icon name="box" />
+          <span>Commandes</span>
+        </a>
       </nav>
       <div className="sidebar-foot">
         {isDemo ? <span className="pill">Mode démo</span> : <span className="muted small ellipsis">{user?.email}</span>}

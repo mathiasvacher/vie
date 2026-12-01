@@ -48,7 +48,7 @@ export default function QuickAdd({ onClose }: { onClose: () => void }) {
   }, [step, onClose])
 
   const choices: Choice[] = [
-    { label: 'Document', hint: 'Fiche avec infos et fichiers', icon: 'file', color: '#2f6f5e', page: '', form: 'docs' },
+    { label: 'Document', hint: 'Papier, infos et fichiers', icon: 'file', color: '#2f6f5e', page: '', form: 'docs' },
     { label: 'Mise à jour des soldes', hint: 'Tous tes comptes d’un coup', icon: 'wallet', color: '#2f7d5b', page: '#/finances', form: { k: 'balances' }, ok: v.accountsAvailable && v.accounts.length > 0 },
     { label: 'Commande', hint: 'Colis, retour, remboursement', icon: 'box', color: '#3d7fa6', page: '#/commandes', form: { k: 'order' }, ok: v.ordersAvailable },
     { label: 'Rendez-vous médical', hint: 'Date, heure, praticien', icon: 'stethoscope', color: '#c8513f', page: '#/sante', form: { k: 'health', kind: 'appointment' }, ok: v.healthAvailable },

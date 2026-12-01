@@ -44,7 +44,7 @@ export default function ImportPage() {
     <>
       <h1 className="page-title">Importer</h1>
       <p className="muted page-sub">
-        Ajoute d'un coup des fiches, anniversaires et abonnements depuis un fichier préparé sur ton Mac. Tout est chiffré sur cet
+        Ajoute d'un coup des documents, anniversaires et abonnements depuis un fichier préparé sur ton Mac. Tout est chiffré sur cet
         appareil pendant l'import. Les éléments déjà présents sont ignorés.
       </p>
 
@@ -59,7 +59,7 @@ export default function ImportPage() {
           <>
             <ul className="import-summary">
               <li>
-                <b>{data.entries?.length ?? 0}</b> fiches
+                <b>{data.entries?.length ?? 0}</b> documents
               </li>
               <li>
                 <b>{data.birthdays?.length ?? 0}</b> anniversaires{!birthdaysAvailable && ' (table non créée : ignorés)'}
@@ -88,9 +88,9 @@ export default function ImportPage() {
 
         {result && (
           <p>
-            ✅ Ajoutés : {result.entries.added} fiches, {result.birthdays.added} anniversaires, {result.subscriptions.added} abonnements,{' '}
+            ✅ Ajoutés : {result.entries.added} documents, {result.birthdays.added} anniversaires, {result.subscriptions.added} abonnements,{' '}
             {result.contacts.added} contacts, {result.health.added} éléments médicaux, {result.orders.added} commandes, {result.accounts.added} comptes.
-            {result.entries.updated > 0 && ` ${result.entries.updated} fiches existantes complétées.`}
+            {result.entries.updated > 0 && ` ${result.entries.updated} documents existants complétés.`}
             {result.health.updated > 0 && ` ${result.health.updated} infos médicales complétées.`}
             {(() => {
               const s =

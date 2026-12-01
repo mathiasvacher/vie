@@ -51,7 +51,7 @@ export default function SearchPage({ query }: { query: string }) {
       {docs.length > 0 && (
         <section className="section">
           <div className="section-head">
-            <h2>Documents</h2>
+            <h2>Fichiers</h2>
             <span className="muted small">{docs.length}</span>
           </div>
           <div className="list">
@@ -86,7 +86,7 @@ export default function SearchPage({ query }: { query: string }) {
       {hits.length > 0 && (
         <section className="section">
           <div className="section-head">
-            <h2>Fiches</h2>
+            <h2>Documents</h2>
             <span className="muted small">{hits.length}</span>
           </div>
           <EntryList entries={hits} />

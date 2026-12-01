@@ -33,7 +33,7 @@ export default function PinnedPage() {
       )}
 
       <p className="muted small section">
-        Pour ajouter un document : ouvre sa fiche (ex. Identité → Passeport) et touche l'étoile ★ en haut à droite du document.
+        Pour en ajouter : ouvre un document (ex. Identité → Passeport) et touche l'étoile ★ en haut à droite du fichier.
       </p>
       {open && <FileViewer file={open} onClose={() => setOpen(null)} />}
     </>

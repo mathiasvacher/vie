@@ -524,7 +524,7 @@ export function VaultProvider({ children }: { children: ReactNode }) {
         const list = data.entries ?? []
         for (let i = 0; i < list.length; i++) {
           const p = list[i]
-          onProgress?.(`Fiches ${i + 1}/${list.length}…`)
+          onProgress?.(`Documents ${i + 1}/${list.length}…`)
           const found = (p.importKey && byKey.get(p.importKey)) || byKey.get(`${p.category}|${norm(p.title)}`)
           if (found) {
             // Fiche déjà présente : on la complète sans écraser tes modifications
@@ -593,7 +593,7 @@ export function VaultProvider({ children }: { children: ReactNode }) {
             }
             if (changed) {
               const sealed = await C.encryptJSON(k, next)
-              const row = await retry(() => b.saveRow('entries', { id, ...sealed }), 'enregistrement des fiches')
+              const row = await retry(() => b.saveRow('entries', { id, ...sealed }), 'enregistrement des documents')
               updated.push({ ...next, id, created_at: row.created_at, updated_at: row.updated_at })
               res.entries.updated++
             } else res.entries.skipped++
@@ -622,7 +622,7 @@ export function VaultProvider({ children }: { children: ReactNode }) {
           const payload: EntryPayload = { date: '', expires: '', tags: [], fields: [], notes: '', ...p, files }
           const sealedNew = await C.encryptJSON(k, payload)
           const newId = crypto.randomUUID()
-          const row = await retry(() => b.saveRow('entries', { id: newId, ...sealedNew }), 'enregistrement des fiches')
+          const row = await retry(() => b.saveRow('entries', { id: newId, ...sealedNew }), 'enregistrement des documents')
           const entry = { ...payload, id: row.id, created_at: row.created_at, updated_at: row.updated_at }
           newEntries.push(entry)
           if (p.importKey) byKey.set(p.importKey, entry)

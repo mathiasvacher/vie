@@ -18,7 +18,7 @@ interface Tile {
 
 /** Grille de tuiles : un accès direct à chaque espace, avec un chiffre clé */
 export default function HomeTiles() {
-  const { entries, subs, orders, birthdays, health, accounts } = useVault()
+  const { entries, subs, orders, birthdays, health, accounts, contacts } = useVault()
 
   const files = entries.reduce((n, e) => n + e.files.length, 0)
   const ordered = orders.filter((o) => o.status === 'ordered')
@@ -31,9 +31,6 @@ export default function HomeTiles() {
   const deadlines = entries.filter((e) => e.expires)
   const late = deadlines.filter((e) => daysUntil(e.expires) < 0).length
   const soon = deadlines.filter((e) => daysUntil(e.expires) >= 0 && daysUntil(e.expires) <= 90).length
-  const trip = entries
-    .filter((e) => e.category === 'voyages' && e.expires && daysUntil(e.expires) >= 0)
-    .sort((a, b) => a.expires.localeCompare(b.expires))[0]
 
   const fin = changeSince(totalSeries(accounts), 30)
   const tiles: Tile[] = [
@@ -41,10 +38,10 @@ export default function HomeTiles() {
       href: '#/finances',
       icon: 'wallet',
       color: '#2f7d5b',
-      title: 'Finances',
+      title: 'Comptes',
       stat: accounts.length ? `${eur0(total(accounts))}${fin ? ` · ${fin.abs >= 0 ? '+' : ''}${eur0(fin.abs)} / 30 j` : ''}` : 'Ajoute tes comptes',
     },
-    { href: '#/rubriques', icon: 'file', color: '#2f6f5e', title: 'Documents', stat: `${plural(entries.length, 'fiche')} · ${files} docs` },
+    { href: '#/rubriques', icon: 'file', color: '#2f6f5e', title: 'Documents', stat: `${plural(entries.length, 'document')} · ${files} fichiers` },
     {
       href: '#/commandes',
       icon: 'box',
@@ -82,13 +79,7 @@ export default function HomeTiles() {
       stat: late ? `${late} dépassée${late > 1 ? 's' : ''}` : `${soon} dans les 3 mois`,
       alert: late > 0,
     },
-    {
-      href: '#/c/voyages',
-      icon: 'voyages',
-      color: '#2a9d8f',
-      title: 'Voyages',
-      stat: trip ? `${trip.title.split('—')[0].trim()} ${dueLabel(daysUntil(trip.expires))}` : 'Aucun prévu',
-    },
+    { href: '#/contacts', icon: 'users', color: '#4a6fa5', title: 'Contacts', stat: plural(contacts.length, 'contact') },
   ]
 
   return (

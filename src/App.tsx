@@ -104,14 +104,12 @@ function Main({ theme, toggle }: { theme: Theme; toggle: () => void }) {
       <SideBar active={active} theme={theme} toggleTheme={toggle} />
       <main className="main">
         <header className="topbar">
-          {active !== 'home' && (
-            <a className="btn icon-btn only-mobile" href="#/" aria-label="Accueil">
-              <Icon name="home" />
-            </a>
-          )}
+          <a className={`btn icon-btn only-mobile home-btn${active === 'home' ? ' on' : ''}`} href="#/" aria-label="Accueil">
+            <Icon name="home" />
+          </a>
           <label className="search">
             <Icon name="search" />
-            <input type="search" placeholder="Rechercher une fiche, un document…" autoComplete="off" value={query} onChange={(e) => setQuery(e.target.value)} />
+            <input type="search" placeholder="Rechercher…" autoComplete="off" value={query} onChange={(e) => setQuery(e.target.value)} />
           </label>
           <button className="btn btn-primary hide-mobile" onClick={() => setAdding(true)}>
             <Icon name="plus" />

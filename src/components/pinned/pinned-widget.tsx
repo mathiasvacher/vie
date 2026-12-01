@@ -28,7 +28,7 @@ export default function PinnedWidget() {
           ))}
         </div>
       ) : (
-        <p className="muted small">Ouvre une fiche et touche ★ sur un document pour l'épingler ici.</p>
+        <p className="muted small">Ouvre un document et touche ★ sur un fichier pour l'épingler ici.</p>
       )}
       {open && <FileViewer file={open} onClose={() => setOpen(null)} />}
     </section>

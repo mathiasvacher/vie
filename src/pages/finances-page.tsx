@@ -6,6 +6,7 @@ import Sparkline from '../components/finance/sparkline'
 import Icon from '../components/icon'
 import { useVault } from '../context/vault-context'
 import type { AccountKind } from '../types'
+import { balancesReminder, downloadIcs } from '../utils/ics'
 import { active, changeSince, current, eur, fmtDay, KINDS, sorted, total, totalSeries } from '../utils/finance'
 
 export default function FinancesPage() {
@@ -24,7 +25,7 @@ export default function FinancesPage() {
   const header = (
     <div className="page-head">
       <div>
-        <h1 className="page-title">Finances</h1>
+        <h1 className="page-title">Comptes</h1>
       </div>
       {accountsAvailable && list.length > 0 && (
         <button className="btn btn-primary" onClick={() => setSheet('balances')}>
@@ -136,6 +137,18 @@ export default function FinancesPage() {
               </div>
             </section>
           ))}
+
+          <div className="tile pad cal-export section">
+            <Icon name="calendar" />
+            <span className="small">
+              <b>Rappel mensuel</b>
+              <br />
+              <span className="muted">Une notification le 1er de chaque mois à 19 h pour mettre à jour tes soldes, avec un lien direct vers cette page.</span>
+            </span>
+            <button className="btn" onClick={() => downloadIcs('rappel-soldes', [balancesReminder(1)])}>
+              Ajouter au calendrier
+            </button>
+          </div>
 
           <div className="row section">
             <button className="btn" onClick={() => setSheet('new')}>

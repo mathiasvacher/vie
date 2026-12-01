@@ -13,7 +13,7 @@ export default function CatGrid() {
         <a key={c.id} className="tile cat-tile" href={`#/c/${c.id}`} style={{ '--cat': c.color } as React.CSSProperties}>
           <CatIcon id={c.id} />
           <span className="cat-name">{c.label}</span>
-          <span className="muted small">{plural(counts[c.id] ?? 0, 'fiche')}</span>
+          <span className="muted small">{plural(counts[c.id] ?? 0, 'document')}</span>
         </a>
       ))}
     </div>

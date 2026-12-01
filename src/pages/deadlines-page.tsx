@@ -31,7 +31,7 @@ export default function DeadlinesPage() {
         </>
       ) : (
         <p className="muted tile pad section">
-          Aucune fiche avec échéance. Ajoute une date d'échéance à une fiche (passeport, bail, contrat…) pour la voir ici.
+          Aucune échéance. Ajoute une date d'échéance à un document (passeport, bail, contrat…) pour la voir ici.
         </p>
       )}
     </>

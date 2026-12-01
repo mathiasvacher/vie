@@ -27,7 +27,7 @@ export default function EditorPage({ id, presetCat }: { id?: string; presetCat?:
   const [busy, setBusy] = useState<string | null>(null)
   const [err, setErr] = useState('')
 
-  if (id && !existing) return <p className="muted">Fiche introuvable.</p>
+  if (id && !existing) return <p className="muted">Document introuvable.</p>
 
   const setField = (i: number, patch: Partial<Field>) => setFields((fs) => fs.map((f, j) => (j === i ? { ...f, ...patch } : f)))
 
@@ -61,7 +61,7 @@ export default function EditorPage({ id, presetCat }: { id?: string; presetCat?:
         newFiles,
         onProgress: setBusy,
       })
-      toast('Fiche enregistrée')
+      toast('Document enregistré')
       go('/e/' + saved.id)
     } catch (e2) {
       console.error(e2)
@@ -78,7 +78,7 @@ export default function EditorPage({ id, presetCat }: { id?: string; presetCat?:
         <Icon name="back" />
         <span>Annuler</span>
       </a>
-      <h1 className="page-title">{existing ? 'Modifier la fiche' : 'Nouvelle fiche'}</h1>
+      <h1 className="page-title">{existing ? 'Modifier le document' : 'Nouveau document'}</h1>
       <form className="tile pad editor stack" onSubmit={submit}>
         <div className="row">
           <label className="grow">
@@ -144,7 +144,7 @@ export default function EditorPage({ id, presetCat }: { id?: string; presetCat?:
         </label>
 
         <fieldset>
-          <legend>Documents</legend>
+          <legend>Fichiers</legend>
           {kept.map((f) => (
             <div key={f.id} className="file-chip">
               <Icon name={f.kind === 'drive' ? 'drive' : 'file'} />
@@ -215,7 +215,7 @@ export default function EditorPage({ id, presetCat }: { id?: string; presetCat?:
           </button>
         </div>
         <p className="muted small lock-note">
-          <Icon name="lock" size={14} /> Les infos de la fiche sont chiffrées sur cet appareil avant l'envoi.
+          <Icon name="lock" size={14} /> Tout est chiffré sur cet appareil avant l'envoi.
         </p>
       </form>
     </>
